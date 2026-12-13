@@ -1,0 +1,187 @@
+export type PaymentStatus = "pending" | "partial" | "due_soon" | "paid" | "overdue";
+
+export type PaymentChannel = "mpesa" | "cash" | "bank_transfer";
+
+export type MpesaStatus = "pending" | "completed" | "failed" | "cancelled";
+
+export type SmsStatus = "queued" | "sent" | "delivered" | "failed";
+
+export type SmsKind = "overdue_reminder" | "payment_receipt";
+
+export type HashbackMode = "sandbox" | "live";
+
+export interface Operator {
+  id: string;
+  authUserId: string;
+  businessName: string;
+  ownerName: string;
+  phone: string | null;
+  email: string;
+  county: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OperatorSession {
+  operator: Operator;
+  email: string;
+}
+
+export interface Parent {
+  id: string;
+  operatorId: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Child {
+  id: string;
+  operatorId: string;
+  parentId: string;
+  fullName: string;
+  schoolName: string;
+  grade: string | null;
+  routeId: string | null;
+  pickupPoint: string | null;
+  monthlyFeeKes: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Route {
+  id: string;
+  operatorId: string;
+  name: string;
+  stops: string[];
+  vehicleId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Vehicle {
+  id: string;
+  operatorId: string;
+  registration: string;
+  capacity: number;
+  driverName: string | null;
+  driverPhone: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Payment {
+  id: string;
+  operatorId: string;
+  parentId: string;
+  childId: string;
+  period: string;
+  amountKes: number;
+  paidKes: number;
+  status: PaymentStatus;
+  channel: PaymentChannel;
+  mpesaReceipt: string | null;
+  dueDate: string;
+  paidAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MpesaTransaction {
+  id: string;
+  operatorId: string;
+  parentId: string;
+  childId: string | null;
+  paymentId: string | null;
+  amountKes: number;
+  phone: string;
+  receiptNumber: string | null;
+  checkoutRequestId: string | null;
+  status: MpesaStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SmsLog {
+  id: string;
+  operatorId: string;
+  parentId: string;
+  childId: string | null;
+  paymentId: string | null;
+  kind: SmsKind;
+  toPhone: string;
+  message: string;
+  status: SmsStatus;
+  providerMessageId: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
+export interface DashboardSummary {
+  totalChildren: number;
+  totalParents: number;
+  collectedKes: number;
+  outstandingKes: number;
+  overdueCount: number;
+  dueSoonCount: number;
+}
+
+export interface ApiError {
+  error: string;
+}
+
+export interface Paginated<T> {
+  data: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export type NavKey = "home" | "children" | "sms_logs" | "settings";
+
+export interface PeriodTotals {
+  expectedKes: number;
+  collectedKes: number;
+  overdueKes: number;
+}
+
+export interface FollowUp {
+  childId: string;
+  childName: string;
+  parentName: string;
+  phone: string;
+  routeName: string;
+  balanceKes: number;
+  status: PaymentStatus;
+}
+
+export interface ChildRecord extends Child {
+  parent: Parent;
+  routeName: string | null;
+  vanRegistration: string | null;
+  paymentStatus: PaymentStatus;
+  balanceKes: number;
+}
+
+export interface SmsLogWithRecipient extends SmsLog {
+  parentName: string;
+  childName: string | null;
+}
+
+export interface MpesaSettings {
+  paybillNumber: string;
+  paybillAccount: string;
+  tillNumber: string;
+}
+
+export interface HashbackSettings {
+  senderId: string;
+  creditBalance: number;
+  overdueReminders: boolean;
+  paymentReceipts: boolean;
+}

@@ -1,0 +1,37 @@
+@import "tailwindcss" source(none);
+
+@source "./**/*.{ts,tsx}";
+@source "../components/**/*.{ts,tsx}";
+@source "../lib/**/*.{ts,tsx}";
+@source "../types/**/*.{ts,tsx}";
+
+:root {
+  --background: #faf9f6;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --line: #e5e7eb;
+  --muted: #71717a;
+  --paid: #15803d;
+  --due: #d97706;
+  --overdue: #dc2626;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-paid: var(--paid);
+  --color-due: var(--due);
+  --color-overdue: var(--overdue);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
+}
