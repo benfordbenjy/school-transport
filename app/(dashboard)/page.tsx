@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -11,93 +14,185 @@ import {
 import { FollowUpList } from "@/components/dashboard/follow-up-list";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge } from "@/components/ui/badge";
+import { useOperator } from "@/components/providers/operator-provider";
+import { createClient } from "@/lib/supabase/client";
 import {
-  childrenSeed,
-  followUps,
-  hashbackSettings,
-  monthlyTotals,
-  routes,
-  termlyTotals,
-} from "@/lib/dummy-data";
+  buildFollowUps,
+  getDashboardData,
+  type DashboardData,
+} from "@/lib/queries";
+import type { PeriodTotals } from "@/types";
+
+const emptyTotals: PeriodTotals = {
+  expectedKes: 0,
+  collectedKes: 0,
+  overdueKes: 0,
+};
+
+const monthLabel = new Intl.DateTimeFormat("en-KE", {
+  month: "long",
+  year: "numeric",
+  timeZone: "Africa/Nairobi",
+}).format(new Date());
 
 export default function HomePage() {
-  const overdueChildren = childrenSeed.filter(
-    (child) => child.paymentStatus === "overdue",
-  ).length;
+  const { operator } = useOperator();
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!operator) return;
+    const operatorId = operator.id;
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const supabase = createClient();
+        const dashboard = await getDashboardData(supabase, operatorId);
+        if (!cancelled) {
+          setData(dashboard);
+          setError(null);
+        }
+      } catch (cause) {
+        if (!cancelled) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not load your dashboard.",
+          );
+        }
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [operator]);
+
+  const firstName = operator?.owner_name?.split(" ")[0] || "Operator";
+  const monthly = data?.monthly ?? emptyTotals;
+  const termly = data?.termly ?? emptyTotals;
+  const childCount = data?.children.length ?? 0;
+  const overdueCount =
+    data?.children.filter((child) => child.paymentStatus === "overdue")
+      .length ?? 0;
+  const followUps = data ? buildFollowUps(data.children) : [];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Habari, Peter"
+        title={`Habari, ${firstName}`}
         description="Here's where things stand across your routes today."
         actions={
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-muted">
             <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-            December 2026
+            {monthLabel}
           </span>
         }
       />
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground">This month</h2>
-          <span className="text-xs text-muted">December</span>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <KpiCard
-            label="Expected"
-            amountKes={monthlyTotals.expectedKes}
-            hint={`${childrenSeed.length} children across ${routes.length} routes`}
-            icon={Wallet}
-            tone="neutral"
-          />
-          <KpiCard
-            label="Collected"
-            amountKes={monthlyTotals.collectedKes}
-            hint="M-Pesa, cash and bank"
-            icon={CircleDollarSign}
-            tone="paid"
-          />
-          <KpiCard
-            label="Overdue"
-            amountKes={monthlyTotals.overdueKes}
-            hint={`${overdueChildren} children need follow-up`}
-            icon={Clock}
-            tone="overdue"
-          />
-        </div>
-      </section>
+      {error ? (
+        <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
+          {error}
+        </p>
+      ) : null}
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground">This term</h2>
-          <span className="text-xs text-muted">3 months</span>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <KpiCard
-            label="Expected"
-            amountKes={termlyTotals.expectedKes}
-            hint="Term fees for all children"
-            icon={Wallet}
-            tone="neutral"
-          />
-          <KpiCard
-            label="Collected"
-            amountKes={termlyTotals.collectedKes}
-            hint="Cleared and partial payments"
-            icon={CircleDollarSign}
-            tone="paid"
-          />
-          <KpiCard
-            label="Overdue"
-            amountKes={termlyTotals.overdueKes}
-            hint="Carried over from last term"
-            icon={Clock}
-            tone="overdue"
-          />
-        </div>
-      </section>
+      {!data && !error ? (
+        <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
+          Loading your workspace...
+        </p>
+      ) : null}
+
+      {data && childCount === 0 ? (
+        <section className="rounded-lg border border-dashed border-line bg-card px-4 py-10 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-paid/10 text-paid">
+            <Plus className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 className="mt-4 text-sm font-semibold text-foreground">
+            No children yet
+          </h2>
+          <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-muted">
+            Register your first child and their parent to start tracking fees,
+            routes and SMS reminders.
+          </p>
+          <Link
+            href="/children"
+            className="mt-4 inline-flex h-12 items-center justify-center gap-2 rounded-md bg-paid px-4 text-sm font-medium text-white hover:bg-paid/90 md:h-10"
+          >
+            <Plus className="h-4 w-4" />
+            Register a child
+          </Link>
+        </section>
+      ) : null}
+
+      {data && childCount > 0 ? (
+        <>
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-foreground">
+                This month
+              </h2>
+              <span className="text-xs text-muted">{monthLabel}</span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <KpiCard
+                label="Expected"
+                amountKes={monthly.expectedKes}
+                hint={`${childCount} children`}
+                icon={Wallet}
+                tone="neutral"
+              />
+              <KpiCard
+                label="Collected"
+                amountKes={monthly.collectedKes}
+                hint="M-Pesa, cash and bank"
+                icon={CircleDollarSign}
+                tone="paid"
+              />
+              <KpiCard
+                label="Overdue"
+                amountKes={monthly.overdueKes}
+                hint={`${overdueCount} children need follow-up`}
+                icon={Clock}
+                tone="overdue"
+              />
+            </div>
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-foreground">
+                This term
+              </h2>
+              <span className="text-xs text-muted">3 months</span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <KpiCard
+                label="Expected"
+                amountKes={termly.expectedKes}
+                hint="Term fees for all children"
+                icon={Wallet}
+                tone="neutral"
+              />
+              <KpiCard
+                label="Collected"
+                amountKes={termly.collectedKes}
+                hint="Cleared and partial payments"
+                icon={CircleDollarSign}
+                tone="paid"
+              />
+              <KpiCard
+                label="Overdue"
+                amountKes={termly.overdueKes}
+                hint="Outstanding balances"
+                icon={Clock}
+                tone="overdue"
+              />
+            </div>
+          </section>
+        </>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="rounded-lg border border-line bg-card lg:col-span-2">
@@ -117,7 +212,15 @@ export default function HomePage() {
               View all
             </Link>
           </div>
-          <FollowUpList items={followUps} />
+          {followUps.length > 0 ? (
+            <FollowUpList items={followUps} />
+          ) : (
+            <p className="px-4 py-8 text-center text-xs text-muted md:px-5">
+              {data
+                ? "No unpaid balances right now. Every child is cleared."
+                : "Loading balances..."}
+            </p>
+          )}
         </section>
 
         <div className="space-y-4">
@@ -160,16 +263,12 @@ export default function HomePage() {
           </section>
 
           <section className="rounded-lg border border-line bg-card p-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-sm font-semibold text-foreground">
-                HashBack SMS
-              </h2>
-              <Badge tone="paid">
-                {hashbackSettings.creditBalance.toLocaleString("en-KE")} credits
-              </Badge>
-            </div>
+            <h2 className="text-sm font-semibold text-foreground">
+              HashBack SMS
+            </h2>
             <p className="mt-2 text-xs text-muted">
-              Sender ID {hashbackSettings.senderId} · sandbox mode
+              Sender ID {operator?.sender_id || "not set"} · reminders and
+              receipts are logged automatically.
             </p>
             <Link
               href="/settings"

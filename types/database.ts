@@ -29,6 +29,8 @@ export type OperatorRow = {
   email: string;
   county: string | null;
   sender_id: string | null;
+  overdue_reminders_enabled: boolean;
+  payment_receipts_enabled: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -132,6 +134,8 @@ export interface Database {
           | "email"
           | "county"
           | "sender_id"
+          | "overdue_reminders_enabled"
+          | "payment_receipts_enabled"
           | "created_at"
           | "updated_at"
         >;

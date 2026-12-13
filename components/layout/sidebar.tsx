@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Bus, LogOut } from "lucide-react";
-import { operator } from "@/lib/dummy-data";
 import { createClient } from "@/lib/supabase/client";
 import { cn, initials } from "@/lib/utils";
+import { useOperator } from "@/components/providers/operator-provider";
 import { isActivePath, navItems } from "./nav-config";
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { operator } = useOperator();
+  const businessName = operator?.business_name ?? "Your shuttle";
+  const ownerName = operator?.owner_name || "Operator";
+  const phone = operator?.phone ?? "";
 
   async function handleSignOut() {
     try {
@@ -30,7 +34,7 @@ export function Sidebar() {
         </div>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">
-            {operator.businessName}
+            {businessName}
           </p>
           <p className="text-xs text-muted">School transport</p>
         </div>
@@ -62,13 +66,13 @@ export function Sidebar() {
       <div className="border-t border-line p-4">
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paid/10 text-xs font-semibold text-paid">
-            {initials(operator.ownerName)}
+            {initials(ownerName)}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-foreground">
-              {operator.ownerName}
+              {ownerName}
             </p>
-            <p className="truncate text-xs text-muted">{operator.phone}</p>
+            <p className="truncate text-xs text-muted">{phone}</p>
           </div>
           <button
             type="button"

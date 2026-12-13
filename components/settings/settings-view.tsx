@@ -1,20 +1,24 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Building2, Bus, MessageSquareText, Save, X } from "lucide-react";
-import type { HashbackSettings } from "@/types";
+import { useEffect, useState, type FormEvent } from "react";
 import {
-  hashbackSettings,
-  operator,
-  routes,
-  vehicles,
-} from "@/lib/dummy-data";
+  Building2,
+  Bus,
+  MessageSquareText,
+  Plus,
+  Save,
+  X,
+} from "lucide-react";
+import type { OperatorRow, RouteRow } from "@/types/database";
+import { createClient } from "@/lib/supabase/client";
+import { getRoutes } from "@/lib/queries";
 import { cn, initials } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { SectionCard } from "@/components/ui/section-card";
 import { PageHeader } from "@/components/layout/page-header";
+import { useOperator } from "@/components/providers/operator-provider";
 import { PaymentMethodsCard } from "./payment-methods-card";
 
 function Toggle({
@@ -60,26 +64,504 @@ function Toggle({
   );
 }
 
-export function SettingsView() {
-  const [notice, setNotice] = useState<string | null>(null);
+function Notice({
+  message,
+  tone,
+  onDismiss,
+}: {
+  message: string;
+  tone: "paid" | "overdue";
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm",
+        tone === "paid"
+          ? "border-paid/20 bg-paid/5 text-paid"
+          : "border-overdue/20 bg-overdue/5 text-overdue",
+      )}
+    >
+      <span>{message}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-foreground/5"
+      >
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function ProfileCard({
+  operator,
+  onSaved,
+}: {
+  operator: OperatorRow;
+  onSaved: (message: string) => void;
+}) {
   const [profile, setProfile] = useState({
-    businessName: operator.businessName,
-    ownerName: operator.ownerName,
+    businessName: operator.business_name,
+    ownerName: operator.owner_name,
     phone: operator.phone ?? "",
     email: operator.email,
     county: operator.county ?? "",
   });
-  const [hashback, setHashback] =
-    useState<HashbackSettings>(hashbackSettings);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice("Operator profile saved (prototype).");
+    setSaving(true);
+    setError(null);
+    try {
+      const { error: updateError } = await createClient()
+        .from("operators")
+        .update({
+          business_name: profile.businessName.trim(),
+          owner_name: profile.ownerName.trim(),
+          phone: profile.phone.trim() || null,
+          email: profile.email.trim(),
+          county: profile.county.trim() || null,
+        })
+        .eq("id", operator.id);
+      if (updateError) throw new Error(updateError.message);
+      onSaved("Operator profile saved.");
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Could not save the profile.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function handleSaveHashback(event: FormEvent<HTMLFormElement>) {
+  return (
+    <SectionCard
+      title="Operator profile"
+      description="Shown on receipts and parent SMS messages."
+      icon={Building2}
+    >
+      {error ? (
+        <p className="mb-4 rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-xs text-overdue">
+          {error}
+        </p>
+      ) : null}
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-paid/10 text-sm font-semibold text-paid">
+            {initials(profile.ownerName || "Operator")}
+          </span>
+          <div>
+            <p className="text-sm font-medium text-foreground">
+              {profile.businessName || "Your shuttle"}
+            </p>
+            <p className="text-xs text-muted">
+              Operator account{profile.county ? ` · ${profile.county}` : ""}
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Business name" htmlFor="profile-business">
+            <Input
+              id="profile-business"
+              value={profile.businessName}
+              onChange={(event) =>
+                setProfile((previous) => ({
+                  ...previous,
+                  businessName: event.target.value,
+                }))
+              }
+              required
+            />
+          </Field>
+          <Field label="Owner name" htmlFor="profile-owner">
+            <Input
+              id="profile-owner"
+              value={profile.ownerName}
+              onChange={(event) =>
+                setProfile((previous) => ({
+                  ...previous,
+                  ownerName: event.target.value,
+                }))
+              }
+            />
+          </Field>
+          <Field label="Phone number" htmlFor="profile-phone">
+            <Input
+              id="profile-phone"
+              type="tel"
+              value={profile.phone}
+              onChange={(event) =>
+                setProfile((previous) => ({
+                  ...previous,
+                  phone: event.target.value,
+                }))
+              }
+            />
+          </Field>
+          <Field label="Email address" htmlFor="profile-email">
+            <Input
+              id="profile-email"
+              type="email"
+              value={profile.email}
+              onChange={(event) =>
+                setProfile((previous) => ({
+                  ...previous,
+                  email: event.target.value,
+                }))
+              }
+              required
+            />
+          </Field>
+          <Field label="County" htmlFor="profile-county">
+            <Input
+              id="profile-county"
+              value={profile.county}
+              onChange={(event) =>
+                setProfile((previous) => ({
+                  ...previous,
+                  county: event.target.value,
+                }))
+              }
+              placeholder="e.g. Nairobi"
+            />
+          </Field>
+        </div>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={saving}>
+            <Save className="h-4 w-4" />
+            {saving ? "Saving..." : "Save profile"}
+          </Button>
+        </div>
+      </form>
+    </SectionCard>
+  );
+}
+
+function RoutesCard({
+  operator,
+  routes,
+  error,
+  onAdded,
+}: {
+  operator: OperatorRow;
+  routes: RouteRow[];
+  error: string | null;
+  onAdded: (message: string) => Promise<void>;
+}) {
+  const [form, setForm] = useState({
+    name: "",
+    stops: "",
+    vanRegistration: "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice("HashBack SMS settings saved (prototype).");
+    setSaving(true);
+    setFormError(null);
+    try {
+      const supabase = createClient();
+      const stops = form.stops
+        .split(",")
+        .map((stop) => stop.trim())
+        .filter(Boolean);
+      const { error: insertError } = await supabase.from("routes").insert({
+        operator_id: operator.id,
+        name: form.name.trim(),
+        stops,
+        van_registration: form.vanRegistration.trim() || null,
+      });
+      if (insertError) throw new Error(insertError.message);
+      setForm({ name: "", stops: "", vanRegistration: "" });
+      await onAdded("Route added.");
+    } catch (cause) {
+      setFormError(
+        cause instanceof Error ? cause.message : "Could not add the route.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <SectionCard
+      title="Routes & vans"
+      description="The routes and vehicles your children ride."
+      icon={Bus}
+    >
+      <div className="space-y-4">
+        {error || formError ? (
+          <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-xs text-overdue">
+            {formError ?? error}
+          </p>
+        ) : null}
+
+        {routes.length > 0 ? (
+          <ul className="divide-y divide-line">
+            {routes.map((route) => (
+              <li
+                key={route.id}
+                className="flex items-start justify-between gap-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {route.name}
+                  </p>
+                  <p className="truncate text-xs text-muted">
+                    {route.stops.length > 0
+                      ? route.stops.join(" · ")
+                      : "No stops listed"}
+                  </p>
+                </div>
+                <Badge tone="neutral">
+                  {route.van_registration ?? "No van"}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-md border border-dashed border-line px-3 py-4 text-center text-xs text-muted">
+            No routes yet. Add your first route below.
+          </p>
+        )}
+
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-3 rounded-md border border-line bg-background/40 p-3"
+        >
+          <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
+            Add a route
+          </h3>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label="Route name" htmlFor="route-name">
+              <Input
+                id="route-name"
+                value={form.name}
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    name: event.target.value,
+                  }))
+                }
+                placeholder="e.g. Westlands - Parklands"
+                required
+              />
+            </Field>
+            <Field label="Van registration" htmlFor="route-van">
+              <Input
+                id="route-van"
+                value={form.vanRegistration}
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    vanRegistration: event.target.value,
+                  }))
+                }
+                placeholder="e.g. KDA 482P"
+              />
+            </Field>
+          </div>
+          <Field
+            label="Stops"
+            htmlFor="route-stops"
+            hint="Separate stops with commas."
+          >
+            <Input
+              id="route-stops"
+              value={form.stops}
+              onChange={(event) =>
+                setForm((previous) => ({
+                  ...previous,
+                  stops: event.target.value,
+                }))
+              }
+              placeholder="Westlands, Parklands, Highridge"
+            />
+          </Field>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={saving}>
+              <Plus className="h-4 w-4" />
+              {saving ? "Adding..." : "Add route"}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </SectionCard>
+  );
+}
+
+function HashbackCard({
+  operator,
+  onSaved,
+}: {
+  operator: OperatorRow;
+  onSaved: (message: string) => void;
+}) {
+  const [senderId, setSenderId] = useState(operator.sender_id ?? "");
+  const [overdueReminders, setOverdueReminders] = useState(
+    operator.overdue_reminders_enabled,
+  );
+  const [paymentReceipts, setPaymentReceipts] = useState(
+    operator.payment_receipts_enabled,
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const { error: updateError } = await createClient()
+        .from("operators")
+        .update({
+          sender_id: senderId.trim().toUpperCase() || null,
+          overdue_reminders_enabled: overdueReminders,
+          payment_receipts_enabled: paymentReceipts,
+        })
+        .eq("id", operator.id);
+      if (updateError) throw new Error(updateError.message);
+      onSaved("HashBack SMS settings saved.");
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not save the SMS settings.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <SectionCard
+      title="HashBack SMS"
+      description="Sender identity and automatic messages."
+      icon={MessageSquareText}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error ? (
+          <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-xs text-overdue">
+            {error}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="due">Sandbox mode</Badge>
+          <Badge tone="neutral">API key from environment</Badge>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field
+            label="Sender ID"
+            htmlFor="hashback-sender"
+            hint="Up to 11 characters, shown on the parent's phone."
+          >
+            <Input
+              id="hashback-sender"
+              maxLength={11}
+              value={senderId}
+              onChange={(event) => setSenderId(event.target.value.toUpperCase())}
+              placeholder="e.g. BARAKA"
+            />
+          </Field>
+        </div>
+        <div className="divide-y divide-line rounded-md border border-line px-3">
+          <Toggle
+            label="Overdue payment reminders"
+            description="Send an SMS when a balance passes its due date."
+            checked={overdueReminders}
+            onChange={setOverdueReminders}
+          />
+          <Toggle
+            label="Payment receipts"
+            description="Send a receipt SMS after every recorded payment."
+            checked={paymentReceipts}
+            onChange={setPaymentReceipts}
+          />
+        </div>
+        <p className="text-xs text-muted">
+          SMS credit balance is read from HashBack once the API key is
+          configured.
+        </p>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={saving}>
+            <Save className="h-4 w-4" />
+            {saving ? "Saving..." : "Save SMS settings"}
+          </Button>
+        </div>
+      </form>
+    </SectionCard>
+  );
+}
+
+export function SettingsView() {
+  const { operator, loading, error: operatorError, refresh } = useOperator();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [routes, setRoutes] = useState<RouteRow[]>([]);
+  const [routesError, setRoutesError] = useState<string | null>(null);
+
+  async function reloadRoutes() {
+    if (!operator) return;
+    const operatorId = operator.id;
+    try {
+      const list = await getRoutes(createClient(), operatorId);
+      setRoutes(list);
+      setRoutesError(null);
+    } catch (cause) {
+      setRoutesError(
+        cause instanceof Error ? cause.message : "Could not load routes.",
+      );
+    }
+  }
+
+  useEffect(() => {
+    if (!operator) return;
+    const operatorId = operator.id;
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const list = await getRoutes(createClient(), operatorId);
+        if (!cancelled) {
+          setRoutes(list);
+          setRoutesError(null);
+        }
+      } catch (cause) {
+        if (!cancelled) {
+          setRoutesError(
+            cause instanceof Error ? cause.message : "Could not load routes.",
+          );
+        }
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [operator]);
+
+  if (loading) {
+    return (
+      <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
+        Loading settings...
+      </p>
+    );
+  }
+
+  if (operatorError || !operator) {
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Settings" />
+        <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
+          {operatorError ?? "Operator profile not found."}
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -90,245 +572,32 @@ export function SettingsView() {
       />
 
       {notice ? (
-        <div className="flex items-center justify-between gap-3 rounded-md border border-paid/20 bg-paid/5 px-3 py-2 text-sm text-paid">
-          <span>{notice}</span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            aria-label="Dismiss"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-paid/10"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <Notice message={notice} tone="paid" onDismiss={() => setNotice(null)} />
       ) : null}
 
-      <SectionCard
-        title="Operator profile"
-        description="Shown on receipts and parent SMS messages."
-        icon={Building2}
-      >
-        <form onSubmit={handleSaveProfile} className="space-y-4">
-          <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-paid/10 text-sm font-semibold text-paid">
-              {initials(profile.ownerName || operator.ownerName)}
-            </span>
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                {profile.businessName}
-              </p>
-              <p className="text-xs text-muted">
-                Operator account · {profile.county}
-              </p>
-            </div>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Business name" htmlFor="profile-business">
-              <Input
-                id="profile-business"
-                value={profile.businessName}
-                onChange={(event) =>
-                  setProfile((previous) => ({
-                    ...previous,
-                    businessName: event.target.value,
-                  }))
-                }
-                required
-              />
-            </Field>
-            <Field label="Owner name" htmlFor="profile-owner">
-              <Input
-                id="profile-owner"
-                value={profile.ownerName}
-                onChange={(event) =>
-                  setProfile((previous) => ({
-                    ...previous,
-                    ownerName: event.target.value,
-                  }))
-                }
-                required
-              />
-            </Field>
-            <Field label="Phone number" htmlFor="profile-phone">
-              <Input
-                id="profile-phone"
-                type="tel"
-                value={profile.phone}
-                onChange={(event) =>
-                  setProfile((previous) => ({
-                    ...previous,
-                    phone: event.target.value,
-                  }))
-                }
-                required
-              />
-            </Field>
-            <Field label="Email address" htmlFor="profile-email">
-              <Input
-                id="profile-email"
-                type="email"
-                value={profile.email}
-                onChange={(event) =>
-                  setProfile((previous) => ({
-                    ...previous,
-                    email: event.target.value,
-                  }))
-                }
-                required
-              />
-            </Field>
-            <Field label="County" htmlFor="profile-county">
-              <Input
-                id="profile-county"
-                value={profile.county}
-                onChange={(event) =>
-                  setProfile((previous) => ({
-                    ...previous,
-                    county: event.target.value,
-                  }))
-                }
-                placeholder="e.g. Nairobi"
-              />
-            </Field>
-          </div>
-          <div className="flex justify-end">
-            <Button type="submit">
-              <Save className="h-4 w-4" />
-              Save profile
-            </Button>
-          </div>
-        </form>
-      </SectionCard>
+      <ProfileCard
+        key={operator.id}
+        operator={operator}
+        onSaved={(message) => {
+          setNotice(message);
+          refresh();
+        }}
+      />
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <SectionCard
-          title="Routes & vans"
-          description="The routes and vehicles your children ride."
-          icon={Bus}
-        >
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
-                Routes
-              </h3>
-              <ul className="mt-1 divide-y divide-line">
-                {routes.map((route) => {
-                  const van = vehicles.find(
-                    (vehicle) => vehicle.id === route.vehicleId,
-                  );
-                  return (
-                    <li
-                      key={route.id}
-                      className="flex items-start justify-between gap-3 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {route.name}
-                        </p>
-                        <p className="truncate text-xs text-muted">
-                          {route.stops.join(" · ")}
-                        </p>
-                      </div>
-                      <Badge tone="neutral">
-                        {van?.registration ?? "No van"}
-                      </Badge>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
-                Vans
-              </h3>
-              <ul className="mt-1 divide-y divide-line">
-                {vehicles.map((vehicle) => (
-                  <li
-                    key={vehicle.id}
-                    className="flex items-center justify-between gap-3 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground">
-                        {vehicle.registration}
-                      </p>
-                      <p className="truncate text-xs text-muted">
-                        {vehicle.driverName} · {vehicle.driverPhone}
-                      </p>
-                    </div>
-                    <Badge tone="info">{vehicle.capacity} seats</Badge>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </SectionCard>
-
+        <RoutesCard
+          operator={operator}
+          routes={routes}
+          error={routesError}
+          onAdded={async (message) => {
+            setNotice(message);
+            await reloadRoutes();
+          }}
+        />
         <PaymentMethodsCard />
       </div>
 
-      <SectionCard
-        title="HashBack SMS"
-        description="Sender identity, credits and automatic messages."
-        icon={MessageSquareText}
-      >
-        <form onSubmit={handleSaveHashback} className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="paid">
-              {hashback.creditBalance.toLocaleString("en-KE")} SMS credits
-            </Badge>
-            <Badge tone="due">Sandbox mode</Badge>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field
-              label="Sender ID"
-              htmlFor="hashback-sender"
-              hint="Up to 11 characters, shown on the parent's phone."
-            >
-              <Input
-                id="hashback-sender"
-                maxLength={11}
-                value={hashback.senderId}
-                onChange={(event) =>
-                  setHashback((previous) => ({
-                    ...previous,
-                    senderId: event.target.value.toUpperCase(),
-                  }))
-                }
-              />
-            </Field>
-          </div>
-          <div className="divide-y divide-line rounded-md border border-line px-3">
-            <Toggle
-              label="Overdue payment reminders"
-              description="Send an SMS when a balance passes its due date."
-              checked={hashback.overdueReminders}
-              onChange={(checked) =>
-                setHashback((previous) => ({
-                  ...previous,
-                  overdueReminders: checked,
-                }))
-              }
-            />
-            <Toggle
-              label="Payment receipts"
-              description="Send a receipt SMS after every recorded payment."
-              checked={hashback.paymentReceipts}
-              onChange={(checked) =>
-                setHashback((previous) => ({
-                  ...previous,
-                  paymentReceipts: checked,
-                }))
-              }
-            />
-          </div>
-          <div className="flex justify-end">
-            <Button type="submit">
-              <Save className="h-4 w-4" />
-              Save SMS settings
-            </Button>
-          </div>
-        </form>
-      </SectionCard>
+      <HashbackCard operator={operator} onSaved={setNotice} />
     </div>
   );
 }

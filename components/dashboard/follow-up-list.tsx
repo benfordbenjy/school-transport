@@ -4,21 +4,37 @@ import { useState } from "react";
 import { Send } from "lucide-react";
 import type { FollowUp } from "@/types";
 import { formatKes } from "@/lib/format";
+import { queueReminder } from "@/lib/reminders";
 import { initials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 
 export function FollowUpList({ items }: { items: FollowUp[] }) {
   const [queued, setQueued] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
-  function sendReminder(childId: string) {
-    setQueued((previous) =>
-      previous.includes(childId) ? previous : [...previous, childId],
-    );
+  async function sendReminder(childId: string) {
+    try {
+      await queueReminder(childId);
+      setQueued((previous) =>
+        previous.includes(childId) ? previous : [...previous, childId],
+      );
+      setError(null);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not queue the reminder.",
+      );
+    }
   }
 
   return (
-    <ul className="divide-y divide-line">
+    <div>
+      {error ? (
+        <p className="px-4 pt-3 text-xs text-overdue md:px-5">{error}</p>
+      ) : null}
+      <ul className="divide-y divide-line">
       {items.map((item) => {
         const isQueued = queued.includes(item.childId);
         return (
@@ -52,7 +68,7 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
               <Button
                 size="sm"
                 variant={isQueued ? "secondary" : "primary"}
-                onClick={() => sendReminder(item.childId)}
+                onClick={() => void sendReminder(item.childId)}
                 disabled={isQueued}
               >
                 <Send className="h-3.5 w-3.5" />
@@ -62,6 +78,7 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
           </li>
         );
       })}
-    </ul>
+      </ul>
+    </div>
   );
 }

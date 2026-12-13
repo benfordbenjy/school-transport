@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Clock,
   MessageSquareText,
@@ -9,12 +9,14 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { SmsLogWithRecipient } from "@/types";
-import { hashbackSettings, smsLogs } from "@/lib/dummy-data";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
+import { getSmsLogs } from "@/lib/queries";
 import { Badge } from "@/components/ui/badge";
 import { SmsStatusBadge } from "@/components/ui/sms-status-badge";
 import { PageHeader } from "@/components/layout/page-header";
+import { useOperator } from "@/components/providers/operator-provider";
 
 type LogFilter = "all" | "reminders" | "receipts" | "failed";
 
@@ -25,7 +27,10 @@ const filters: Array<{ value: LogFilter; label: string }> = [
   { value: "failed", label: "Failed" },
 ];
 
-function matchesFilter(log: SmsLogWithRecipient, filter: LogFilter): boolean {
+function matchesFilter(
+  log: SmsLogWithRecipient,
+  filter: LogFilter,
+): boolean {
   if (filter === "all") return true;
   if (filter === "reminders") return log.kind === "overdue_reminder";
   if (filter === "receipts") return log.kind === "payment_receipt";
@@ -87,15 +92,48 @@ function SmsLogCard({ log }: { log: SmsLogWithRecipient }) {
 }
 
 export function SmsLogsView() {
+  const { operator } = useOperator();
+  const [logs, setLogs] = useState<SmsLogWithRecipient[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<LogFilter>("all");
 
+  useEffect(() => {
+    if (!operator) return;
+    const operatorId = operator.id;
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const list = await getSmsLogs(createClient(), operatorId);
+        if (!cancelled) {
+          setLogs(list);
+          setError(null);
+        }
+      } catch (cause) {
+        if (!cancelled) {
+          setError(
+            cause instanceof Error ? cause.message : "Could not load SMS logs.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [operator]);
+
   const counts = {
-    queued: smsLogs.filter((log) => log.status === "queued").length,
-    delivered: smsLogs.filter((log) => log.status === "delivered").length,
-    failed: smsLogs.filter((log) => log.status === "failed").length,
+    queued: logs.filter((log) => log.status === "queued").length,
+    delivered: logs.filter((log) => log.status === "delivered").length,
+    failed: logs.filter((log) => log.status === "failed").length,
   };
 
-  const filtered = smsLogs.filter((log) => matchesFilter(log, filter));
+  const filtered = logs.filter((log) => matchesFilter(log, filter));
   const queue = filtered.filter((log) => log.status === "queued");
   const history = filtered
     .filter((log) => log.status !== "queued")
@@ -106,13 +144,14 @@ export function SmsLogsView() {
       <PageHeader
         title="SMS Logs"
         description="Every HashBack reminder and receipt, queued or delivered."
-        actions={
-          <Badge tone="paid">
-            {hashbackSettings.creditBalance.toLocaleString("en-KE")} SMS
-            credits
-          </Badge>
-        }
+        actions={<Badge tone="neutral">HashBack SMS</Badge>}
       />
+
+      {error ? (
+        <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
+          {error}
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-lg border border-line bg-card p-3">
@@ -144,65 +183,81 @@ export function SmsLogsView() {
         </div>
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {filters.map((item) => (
-          <button
-            key={item.value}
-            type="button"
-            onClick={() => setFilter(item.value)}
-            aria-pressed={filter === item.value}
-            className={cn(
-              "h-10 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors",
-              filter === item.value
-                ? "border-paid bg-paid text-white"
-                : "border-line bg-card text-muted hover:text-foreground",
+      {loading ? (
+        <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
+          Loading SMS activity...
+        </p>
+      ) : null}
+
+      {!loading && logs.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-line bg-card px-4 py-10 text-center text-xs text-muted">
+          No SMS activity yet. Reminders you send from the Children page and
+          receipts for recorded payments will appear here.
+        </p>
+      ) : null}
+
+      {!loading && logs.length > 0 ? (
+        <>
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {filters.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setFilter(item.value)}
+                aria-pressed={filter === item.value}
+                className={cn(
+                  "h-10 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                  filter === item.value
+                    ? "border-paid bg-paid text-white"
+                    : "border-line bg-card text-muted hover:text-foreground",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-foreground">Queue</h2>
+              <span className="text-xs text-muted">
+                {queue.length} waiting to send
+              </span>
+            </div>
+            {queue.length > 0 ? (
+              <div className="space-y-3">
+                {queue.map((log) => (
+                  <SmsLogCard key={log.id} log={log} />
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-lg border border-dashed border-line bg-card px-4 py-6 text-center text-xs text-muted">
+                Nothing queued right now.
+              </p>
             )}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+          </section>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground">Queue</h2>
-          <span className="text-xs text-muted">
-            {queue.length} waiting to send
-          </span>
-        </div>
-        {queue.length > 0 ? (
-          <div className="space-y-3">
-            {queue.map((log) => (
-              <SmsLogCard key={log.id} log={log} />
-            ))}
-          </div>
-        ) : (
-          <p className="rounded-lg border border-dashed border-line bg-card px-4 py-6 text-center text-xs text-muted">
-            Nothing queued. Reminders you send from the Children page appear
-            here first.
-          </p>
-        )}
-      </section>
-
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground">History</h2>
-          <span className="text-xs text-muted">
-            {history.length} messages
-          </span>
-        </div>
-        {history.length > 0 ? (
-          <div className="space-y-3">
-            {history.map((log) => (
-              <SmsLogCard key={log.id} log={log} />
-            ))}
-          </div>
-        ) : (
-          <p className="rounded-lg border border-dashed border-line bg-card px-4 py-6 text-center text-xs text-muted">
-            No messages match this filter yet.
-          </p>
-        )}
-      </section>
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-foreground">History</h2>
+              <span className="text-xs text-muted">
+                {history.length} messages
+              </span>
+            </div>
+            {history.length > 0 ? (
+              <div className="space-y-3">
+                {history.map((log) => (
+                  <SmsLogCard key={log.id} log={log} />
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-lg border border-dashed border-line bg-card px-4 py-6 text-center text-xs text-muted">
+                No messages match this filter yet.
+              </p>
+            )}
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }

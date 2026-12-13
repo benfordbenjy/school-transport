@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Bus } from "lucide-react";
-import { operator } from "@/lib/dummy-data";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -11,7 +10,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
         <div>
           <p className="text-sm font-semibold text-foreground">
-            {operator.businessName}
+            School Transport
           </p>
           <p className="text-xs text-muted">Transport provider workspace</p>
         </div>

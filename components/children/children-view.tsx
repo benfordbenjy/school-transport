@@ -1,17 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Pencil, Plus, Search, Send, Wallet, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Pencil, Plus, Search, Send, Wallet } from "lucide-react";
 import type { ChildRecord, PaymentStatus } from "@/types";
-import { childrenSeed, routes } from "@/lib/dummy-data";
+import type { RouteRow } from "@/types/database";
 import { formatKes } from "@/lib/format";
 import { cn, initials } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
+import { currentPeriod, getChildren, getRoutes } from "@/lib/queries";
+import { queueReminder } from "@/lib/reminders";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { PageHeader } from "@/components/layout/page-header";
+import { useOperator } from "@/components/providers/operator-provider";
 import { ChildModal } from "./child-modal";
-import { PaymentModal } from "./payment-modal";
+import { PaymentModal, type PaymentFormValues } from "./payment-modal";
 
 type StatusFilter = "all" | "overdue" | "partial" | "cleared";
 
@@ -30,7 +34,12 @@ function matchesStatus(status: PaymentStatus, filter: StatusFilter): boolean {
 }
 
 export function ChildrenView() {
-  const [children, setChildren] = useState<ChildRecord[]>(childrenSeed);
+  const { operator, loading: operatorLoading } = useOperator();
+  const [records, setRecords] = useState<ChildRecord[]>([]);
+  const [routeOptions, setRouteOptions] = useState<RouteRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [routeFilter, setRouteFilter] = useState("all");
@@ -40,11 +49,46 @@ export function ChildrenView() {
   }>({ open: false, child: null });
   const [paymentChild, setPaymentChild] = useState<ChildRecord | null>(null);
   const [queued, setQueued] = useState<string[]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!operator) return;
+    const operatorId = operator.id;
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const supabase = createClient();
+        const [childList, routeList] = await Promise.all([
+          getChildren(supabase, operatorId),
+          getRoutes(supabase, operatorId),
+        ]);
+        if (!cancelled) {
+          setRecords(childList);
+          setRouteOptions(routeList);
+          setError(null);
+        }
+      } catch (cause) {
+        if (!cancelled) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not load children.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [operator]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return children.filter((child) => {
+    return records.filter((child) => {
       const haystack = [
         child.fullName,
         child.parent.fullName,
@@ -63,40 +107,114 @@ export function ChildrenView() {
         matchesStatus(child.paymentStatus, statusFilter)
       );
     });
-  }, [children, query, routeFilter, statusFilter]);
+  }, [records, query, routeFilter, statusFilter]);
 
-  function handleSaveChild(record: ChildRecord) {
-    setChildren((previous) =>
-      previous.some((child) => child.id === record.id)
-        ? previous.map((child) => (child.id === record.id ? record : child))
-        : [record, ...previous],
-    );
+  async function handleSaveChild(record: ChildRecord) {
+    if (!operator) throw new Error("Sign in to save children.");
+    const supabase = createClient();
+    const isEdit = records.some((item) => item.id === record.id);
+
+    if (isEdit) {
+      const { error: parentError } = await supabase
+        .from("parents")
+        .update({
+          full_name: record.parent.fullName,
+          phone: record.parent.phone,
+          email: record.parent.email,
+          notes: record.parent.notes,
+        })
+        .eq("id", record.parent.id);
+      if (parentError) throw new Error(parentError.message);
+
+      const { error: childError } = await supabase
+        .from("children")
+        .update({
+          full_name: record.fullName,
+          school_name: record.schoolName,
+          grade: record.grade,
+          route_id: record.routeId,
+          pickup_point: record.pickupPoint,
+          monthly_fee_kes: record.monthlyFeeKes,
+        })
+        .eq("id", record.id);
+      if (childError) throw new Error(childError.message);
+    } else {
+      const { data: parentRow, error: parentError } = await supabase
+        .from("parents")
+        .insert({
+          operator_id: operator.id,
+          full_name: record.parent.fullName,
+          phone: record.parent.phone,
+          email: record.parent.email,
+          notes: record.parent.notes,
+        })
+        .select("id")
+        .single();
+      if (parentError) throw new Error(parentError.message);
+
+      const { error: childError } = await supabase.from("children").insert({
+        operator_id: operator.id,
+        parent_id: parentRow.id,
+        route_id: record.routeId,
+        full_name: record.fullName,
+        school_name: record.schoolName,
+        grade: record.grade,
+        pickup_point: record.pickupPoint,
+        monthly_fee_kes: record.monthlyFeeKes,
+      });
+      if (childError) throw new Error(childError.message);
+    }
+
+    const refreshed = await getChildren(supabase, operator.id);
+    setRecords(refreshed);
     setChildModal({ open: false, child: null });
     setNotice(`${record.fullName} saved.`);
   }
 
-  function handleSavePayment(childId: string, amountKes: number) {
-    setChildren((previous) =>
-      previous.map((child) => {
-        if (child.id !== childId) return child;
-        const balanceKes = Math.max(0, child.balanceKes - amountKes);
-        return {
-          ...child,
-          balanceKes,
-          paymentStatus: balanceKes === 0 ? "paid" : "partial",
-        };
-      }),
-    );
+  async function handleSavePayment(values: PaymentFormValues) {
+    if (!operator) throw new Error("Sign in to record payments.");
+    const child = records.find((item) => item.id === values.childId);
+    if (!child) throw new Error("Child not found.");
+    const supabase = createClient();
+    const period = currentPeriod();
+
+    const { error: insertError } = await supabase.from("payments").insert({
+      operator_id: operator.id,
+      parent_id: child.parentId,
+      child_id: child.id,
+      period,
+      amount_kes: child.monthlyFeeKes,
+      paid_kes: values.amountKes,
+      status: values.amountKes >= child.balanceKes ? "paid" : "partial",
+      channel: values.channel,
+      mpesa_receipt: values.mpesaReceipt || null,
+      due_date: `${period}-05`,
+      paid_at: new Date().toISOString(),
+      notes: values.notes || null,
+    });
+    if (insertError) throw new Error(insertError.message);
+
+    const refreshed = await getChildren(supabase, operator.id);
+    setRecords(refreshed);
     setPaymentChild(null);
-    setNotice(`Payment of ${formatKes(amountKes)} recorded.`);
+    setNotice(`Payment of ${formatKes(values.amountKes)} recorded.`);
   }
 
-  function handleReminder(child: ChildRecord) {
-    setQueued((previous) =>
-      previous.includes(child.id) ? previous : [...previous, child.id],
-    );
-    setNotice(`SMS reminder queued for ${child.parent.fullName}.`);
+  async function handleReminder(child: ChildRecord) {
+    try {
+      await queueReminder(child.id);
+      setQueued((previous) =>
+        previous.includes(child.id) ? previous : [...previous, child.id],
+      );
+      setNotice(`SMS reminder queued for ${child.parent.fullName}.`);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Could not queue the reminder.",
+      );
+    }
   }
+
+  const isLoading = loading || operatorLoading;
 
   return (
     <div className="space-y-5">
@@ -104,12 +222,29 @@ export function ChildrenView() {
         title="Children"
         description="Registered children, their parents and fee status."
         actions={
-          <Button onClick={() => setChildModal({ open: true, child: null })}>
+          <Button
+            onClick={() => setChildModal({ open: true, child: null })}
+            disabled={!operator}
+          >
             <Plus className="h-4 w-4" />
             Register child
           </Button>
         }
       />
+
+      {error ? (
+        <div className="flex items-center justify-between gap-3 rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            aria-label="Dismiss error"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-overdue/10"
+          >
+            &times;
+          </button>
+        </div>
+      ) : null}
 
       {notice ? (
         <div className="flex items-center justify-between gap-3 rounded-md border border-paid/20 bg-paid/5 px-3 py-2 text-sm text-paid">
@@ -117,259 +252,296 @@ export function ChildrenView() {
           <button
             type="button"
             onClick={() => setNotice(null)}
-            aria-label="Dismiss"
+            aria-label="Dismiss message"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-paid/10"
           >
-            <X className="h-4 w-4" />
+            &times;
           </button>
         </div>
       ) : null}
 
-      <div className="space-y-3">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted"
-            aria-hidden="true"
-          />
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search child, parent, phone or school"
-            className="pl-9"
-            aria-label="Search children"
-          />
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {statusFilters.map((filter) => (
-              <button
-                key={filter.value}
-                type="button"
-                onClick={() => setStatusFilter(filter.value)}
-                aria-pressed={statusFilter === filter.value}
-                className={cn(
-                  "h-10 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors",
-                  statusFilter === filter.value
-                    ? "border-paid bg-paid text-white"
-                    : "border-line bg-card text-muted hover:text-foreground",
-                )}
-              >
-                {filter.label}
-              </button>
-            ))}
-          </div>
-          <Select
-            value={routeFilter}
-            onChange={(event) => setRouteFilter(event.target.value)}
-            aria-label="Filter by route"
-            className="sm:w-56"
-          >
-            <option value="all">All routes & vans</option>
-            {routes.map((route) => (
-              <option key={route.id} value={route.id}>
-                {route.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
+      {isLoading ? (
+        <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
+          Loading children...
+        </p>
+      ) : null}
 
-      <section className="overflow-hidden rounded-lg border border-line bg-card">
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-xs tracking-wide text-muted uppercase">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-medium">
-                  Child
-                </th>
-                <th scope="col" className="px-4 py-3 font-medium">
-                  Parent
-                </th>
-                <th scope="col" className="px-4 py-3 font-medium">
-                  Route / van
-                </th>
-                <th scope="col" className="px-4 py-3 font-medium">
-                  Status
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">
-                  Balance
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
+      {!isLoading && records.length === 0 ? (
+        <section className="rounded-lg border border-dashed border-line bg-card px-4 py-10 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-paid/10 text-paid">
+            <Plus className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 className="mt-4 text-sm font-semibold text-foreground">
+            No children registered
+          </h2>
+          <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-muted">
+            Register a child and their parent contact to start tracking fees,
+            routes and SMS reminders for your shuttle.
+          </p>
+          <Button
+            className="mt-4"
+            onClick={() => setChildModal({ open: true, child: null })}
+          >
+            <Plus className="h-4 w-4" />
+            Register your first child
+          </Button>
+        </section>
+      ) : null}
+
+      {!isLoading && records.length > 0 ? (
+        <>
+          <div className="space-y-3">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted"
+                aria-hidden="true"
+              />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search child, parent, phone or school"
+                className="pl-9"
+                aria-label="Search children"
+              />
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {statusFilters.map((filter) => (
+                  <button
+                    key={filter.value}
+                    type="button"
+                    onClick={() => setStatusFilter(filter.value)}
+                    aria-pressed={statusFilter === filter.value}
+                    className={cn(
+                      "h-10 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                      statusFilter === filter.value
+                        ? "border-paid bg-paid text-white"
+                        : "border-line bg-card text-muted hover:text-foreground",
+                    )}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
+              <Select
+                value={routeFilter}
+                onChange={(event) => setRouteFilter(event.target.value)}
+                aria-label="Filter by route"
+                className="sm:w-56"
+              >
+                <option value="all">All routes & vans</option>
+                {routeOptions.map((route) => (
+                  <option key={route.id} value={route.id}>
+                    {route.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+
+          <section className="overflow-hidden rounded-lg border border-line bg-card">
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line text-xs tracking-wide text-muted uppercase">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      Child
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      Parent
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      Route / van
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-medium">
+                      Balance
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-medium">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filtered.map((child) => {
+                    const isQueued = queued.includes(child.id);
+                    const unpaid = child.paymentStatus !== "paid";
+                    return (
+                      <tr key={child.id} className="hover:bg-background/60">
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-foreground">
+                            {child.fullName}
+                          </p>
+                          <p className="text-xs text-muted">
+                            {child.schoolName} · {child.grade ?? "No grade"}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="text-foreground">
+                            {child.parent.fullName}
+                          </p>
+                          <p className="text-xs text-muted">
+                            {child.parent.phone}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="text-foreground">
+                            {child.routeName ?? "Unassigned"}
+                          </p>
+                          <p className="text-xs text-muted">
+                            {child.vanRegistration ?? "No van"}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <PaymentStatusBadge status={child.paymentStatus} />
+                        </td>
+                        <td className="px-4 py-3 text-right font-medium tabular-nums text-foreground">
+                          {formatKes(child.balanceKes)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {unpaid ? (
+                              <Button
+                                size="sm"
+                                variant={isQueued ? "secondary" : "primary"}
+                                onClick={() => void handleReminder(child)}
+                                disabled={isQueued}
+                              >
+                                <Send className="h-3.5 w-3.5" />
+                                {isQueued ? "Queued" : "Remind"}
+                              </Button>
+                            ) : null}
+                            {unpaid ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setPaymentChild(child)}
+                              >
+                                <Wallet className="h-3.5 w-3.5" />
+                                Pay
+                              </Button>
+                            ) : null}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                setChildModal({ open: true, child })
+                              }
+                              aria-label={`Edit ${child.fullName}`}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="divide-y divide-line md:hidden">
               {filtered.map((child) => {
                 const isQueued = queued.includes(child.id);
                 const unpaid = child.paymentStatus !== "paid";
                 return (
-                  <tr key={child.id} className="hover:bg-background/60">
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-foreground">
-                        {child.fullName}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {child.schoolName} · {child.grade}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="text-foreground">{child.parent.fullName}</p>
-                      <p className="text-xs text-muted">{child.parent.phone}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="text-foreground">
-                        {child.routeName ?? "Unassigned"}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {child.vanRegistration ?? "No van"}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
+                  <article key={child.id} className="p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-background text-xs font-semibold text-muted">
+                          {initials(child.fullName)}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground">
+                            {child.fullName}
+                          </p>
+                          <p className="text-xs text-muted">
+                            {child.schoolName} · {child.grade ?? "No grade"}
+                          </p>
+                          <p className="mt-1 text-xs text-muted">
+                            {child.parent.fullName} · {child.parent.phone}
+                          </p>
+                        </div>
+                      </div>
                       <PaymentStatusBadge status={child.paymentStatus} />
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium tabular-nums text-foreground">
-                      {formatKes(child.balanceKes)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {unpaid ? (
-                          <Button
-                            size="sm"
-                            variant={isQueued ? "secondary" : "primary"}
-                            onClick={() => handleReminder(child)}
-                            disabled={isQueued}
-                          >
-                            <Send className="h-3.5 w-3.5" />
-                            {isQueued ? "Queued" : "Remind"}
-                          </Button>
-                        ) : null}
-                        {unpaid ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => setPaymentChild(child)}
-                          >
-                            <Wallet className="h-3.5 w-3.5" />
-                            Pay
-                          </Button>
-                        ) : null}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between rounded-md bg-background px-3 py-2">
+                      <div>
+                        <p className="text-[11px] text-muted">Balance</p>
+                        <p className="text-sm font-semibold tabular-nums text-foreground">
+                          {formatKes(child.balanceKes)}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[11px] text-muted">Route</p>
+                        <p className="text-xs font-medium text-foreground">
+                          {child.routeName ?? "Unassigned"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center gap-2">
+                      {unpaid ? (
                         <Button
                           size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setChildModal({ open: true, child })
-                          }
-                          aria-label={`Edit ${child.fullName}`}
+                          className="flex-1"
+                          variant={isQueued ? "secondary" : "primary"}
+                          onClick={() => void handleReminder(child)}
+                          disabled={isQueued}
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Send className="h-3.5 w-3.5" />
+                          {isQueued ? "Queued" : "Remind"}
                         </Button>
-                      </div>
-                    </td>
-                  </tr>
+                      ) : null}
+                      {unpaid ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="flex-1"
+                          onClick={() => setPaymentChild(child)}
+                        >
+                          <Wallet className="h-3.5 w-3.5" />
+                          Pay
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setChildModal({ open: true, child })}
+                        aria-label={`Edit ${child.fullName}`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </article>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </div>
 
-        <div className="divide-y divide-line md:hidden">
-          {filtered.map((child) => {
-            const isQueued = queued.includes(child.id);
-            const unpaid = child.paymentStatus !== "paid";
-            return (
-              <article key={child.id} className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-background text-xs font-semibold text-muted">
-                      {initials(child.fullName)}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground">
-                        {child.fullName}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {child.schoolName} · {child.grade}
-                      </p>
-                      <p className="mt-1 text-xs text-muted">
-                        {child.parent.fullName} · {child.parent.phone}
-                      </p>
-                    </div>
-                  </div>
-                  <PaymentStatusBadge status={child.paymentStatus} />
-                </div>
-                <div className="mt-3 flex items-center justify-between rounded-md bg-background px-3 py-2">
-                  <div>
-                    <p className="text-[11px] text-muted">Balance</p>
-                    <p className="text-sm font-semibold tabular-nums text-foreground">
-                      {formatKes(child.balanceKes)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[11px] text-muted">Route</p>
-                    <p className="text-xs font-medium text-foreground">
-                      {child.routeName ?? "Unassigned"}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center gap-2">
-                  {unpaid ? (
-                    <Button
-                      size="sm"
-                      className="flex-1"
-                      variant={isQueued ? "secondary" : "primary"}
-                      onClick={() => handleReminder(child)}
-                      disabled={isQueued}
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      {isQueued ? "Queued" : "Remind"}
-                    </Button>
-                  ) : null}
-                  {unpaid ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="flex-1"
-                      onClick={() => setPaymentChild(child)}
-                    >
-                      <Wallet className="h-3.5 w-3.5" />
-                      Pay
-                    </Button>
-                  ) : null}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setChildModal({ open: true, child })}
-                    aria-label={`Edit ${child.fullName}`}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+            {filtered.length === 0 ? (
+              <div className="px-4 py-12 text-center">
+                <p className="text-sm font-medium text-foreground">
+                  No children match these filters
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  Try a different search, status or route.
+                </p>
+              </div>
+            ) : null}
+          </section>
 
-        {filtered.length === 0 ? (
-          <div className="px-4 py-12 text-center">
-            <p className="text-sm font-medium text-foreground">
-              No children match these filters
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              Try a different search, status or route.
-            </p>
-          </div>
-        ) : null}
-      </section>
-
-      <p className="text-xs text-muted">
-        Showing {filtered.length} of {children.length} children.
-      </p>
+          <p className="text-xs text-muted">
+            Showing {filtered.length} of {records.length} children.
+          </p>
+        </>
+      ) : null}
 
       {childModal.open ? (
         <ChildModal
           key={childModal.child?.id ?? "new"}
           child={childModal.child}
+          routes={routeOptions}
           onClose={() => setChildModal({ open: false, child: null })}
           onSave={handleSaveChild}
         />

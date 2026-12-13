@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { ChildRecord } from "@/types";
-import { routes, vehicles } from "@/lib/dummy-data";
+import type { RouteRow } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
@@ -18,40 +18,45 @@ interface ChildFormState {
   monthlyFee: string;
 }
 
-const emptyForm: ChildFormState = {
-  parentName: "",
-  parentPhone: "",
-  childName: "",
-  schoolName: "",
-  grade: "",
-  routeId: routes[0]?.id ?? "",
-  pickupPoint: "",
-  monthlyFee: "6500",
-};
+function initialState(child: ChildRecord | null): ChildFormState {
+  if (!child) {
+    return {
+      parentName: "",
+      parentPhone: "",
+      childName: "",
+      schoolName: "",
+      grade: "",
+      routeId: "",
+      pickupPoint: "",
+      monthlyFee: "6500",
+    };
+  }
+  return {
+    parentName: child.parent.fullName,
+    parentPhone: child.parent.phone,
+    childName: child.fullName,
+    schoolName: child.schoolName,
+    grade: child.grade ?? "",
+    routeId: child.routeId ?? "",
+    pickupPoint: child.pickupPoint ?? "",
+    monthlyFee: String(child.monthlyFeeKes),
+  };
+}
 
 export function ChildModal({
   child,
+  routes,
   onClose,
   onSave,
 }: {
   child: ChildRecord | null;
+  routes: RouteRow[];
   onClose: () => void;
-  onSave: (record: ChildRecord) => void;
+  onSave: (record: ChildRecord) => Promise<void>;
 }) {
-  const [form, setForm] = useState<ChildFormState>(() =>
-    child
-      ? {
-          parentName: child.parent.fullName,
-          parentPhone: child.parent.phone,
-          childName: child.fullName,
-          schoolName: child.schoolName,
-          grade: child.grade ?? "",
-          routeId: child.routeId ?? routes[0]?.id ?? "",
-          pickupPoint: child.pickupPoint ?? "",
-          monthlyFee: String(child.monthlyFeeKes),
-        }
-      : emptyForm,
-  );
+  const [form, setForm] = useState<ChildFormState>(() => initialState(child));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   function update<K extends keyof ChildFormState>(
     key: K,
@@ -60,19 +65,16 @@ export function ChildModal({
     setForm((previous) => ({ ...previous, [key]: value }));
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const route = routes.find((item) => item.id === form.routeId);
-    const van = route?.vehicleId
-      ? vehicles.find((item) => item.id === route.vehicleId)
-      : undefined;
     const monthlyFeeKes = Number(form.monthlyFee);
     const now = new Date().toISOString();
     const parentId = child?.parent.id ?? `par_${Date.now()}`;
 
-    onSave({
+    const record: ChildRecord = {
       id: child?.id ?? `child_${Date.now()}`,
-      operatorId: child?.operatorId ?? "op_001",
+      operatorId: child?.operatorId ?? "pending",
       parentId,
       fullName: form.childName.trim(),
       schoolName: form.schoolName.trim(),
@@ -85,7 +87,7 @@ export function ChildModal({
       updatedAt: now,
       parent: {
         id: parentId,
-        operatorId: child?.operatorId ?? "op_001",
+        operatorId: child?.operatorId ?? "pending",
         fullName: form.parentName.trim(),
         phone: form.parentPhone.trim(),
         email: child?.parent.email ?? null,
@@ -94,10 +96,22 @@ export function ChildModal({
         updatedAt: now,
       },
       routeName: route?.name ?? null,
-      vanRegistration: van?.registration ?? null,
+      vanRegistration: route?.van_registration ?? null,
       paymentStatus: child?.paymentStatus ?? "due_soon",
       balanceKes: child?.balanceKes ?? monthlyFeeKes,
-    });
+    };
+
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(record);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Could not save the child.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -111,6 +125,11 @@ export function ChildModal({
           : "Add a child and link them to a parent contact."
       }
     >
+      {error ? (
+        <p className="mb-4 rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-xs text-overdue">
+          {error}
+        </p>
+      ) : null}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Parent full name" htmlFor="child-parent-name">
@@ -175,6 +194,7 @@ export function ChildModal({
               value={form.routeId}
               onChange={(event) => update("routeId", event.target.value)}
             >
+              <option value="">No route yet</option>
               {routes.map((route) => (
                 <option key={route.id} value={route.id}>
                   {route.name}
@@ -192,11 +212,15 @@ export function ChildModal({
           </Field>
         </div>
         <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit">
-            {child ? "Save changes" : "Register child"}
+          <Button type="submit" disabled={saving}>
+            {saving
+              ? "Saving..."
+              : child
+                ? "Save changes"
+                : "Register child"}
           </Button>
         </div>
       </form>
