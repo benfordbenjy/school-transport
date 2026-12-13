@@ -1,0 +1,243 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+type InsertOf<Row, Optional extends keyof Row> = Omit<Row, Optional> &
+  Partial<Pick<Row, Optional>>;
+
+export type PaymentMethodKind = "paybill" | "till";
+
+export type PaybillAccountRule = "child_code" | "parent_phone";
+
+export type PaymentStatus =
+  | "pending"
+  | "partial"
+  | "due_soon"
+  | "paid"
+  | "overdue";
+
+export type OperatorRow = {
+  id: string;
+  auth_user_id: string;
+  business_name: string;
+  owner_name: string;
+  phone: string | null;
+  email: string;
+  county: string | null;
+  sender_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type PaymentMethodRow = {
+  id: string;
+  operator_id: string;
+  kind: PaymentMethodKind;
+  paybill_number: string | null;
+  paybill_account_rule: PaybillAccountRule | null;
+  till_number: string | null;
+  store_shortcode: string | null;
+  daraja_consumer_key: string | null;
+  daraja_consumer_secret: string | null;
+  daraja_passkey: string | null;
+  is_active: boolean;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type RouteRow = {
+  id: string;
+  operator_id: string;
+  name: string;
+  stops: string[];
+  van_registration: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ParentRow = {
+  id: string;
+  operator_id: string;
+  full_name: string;
+  phone: string;
+  email: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ChildRow = {
+  id: string;
+  operator_id: string;
+  parent_id: string;
+  route_id: string | null;
+  full_name: string;
+  school_name: string;
+  grade: string | null;
+  pickup_point: string | null;
+  monthly_fee_kes: number;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type PaymentRow = {
+  id: string;
+  operator_id: string;
+  parent_id: string;
+  child_id: string;
+  period: string;
+  amount_kes: number;
+  paid_kes: number;
+  status: PaymentStatus;
+  channel: "mpesa" | "cash" | "bank_transfer";
+  mpesa_receipt: string | null;
+  due_date: string;
+  paid_at: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type SmsLogRow = {
+  id: string;
+  operator_id: string;
+  parent_id: string | null;
+  child_id: string | null;
+  payment_id: string | null;
+  kind: "overdue_reminder" | "payment_receipt";
+  to_phone: string;
+  message: string;
+  status: "queued" | "sent" | "delivered" | "failed";
+  provider_message_id: string | null;
+  error: string | null;
+  created_at: string;
+}
+
+export interface Database {
+  public: {
+    Tables: {
+      operators: {
+        Row: OperatorRow;
+        Insert: InsertOf<
+          OperatorRow,
+          | "id"
+          | "owner_name"
+          | "phone"
+          | "email"
+          | "county"
+          | "sender_id"
+          | "created_at"
+          | "updated_at"
+        >;
+        Update: Partial<OperatorRow>;
+        Relationships: [];
+      };
+      payment_methods: {
+        Row: PaymentMethodRow;
+        Insert: InsertOf<
+          PaymentMethodRow,
+          | "id"
+          | "paybill_number"
+          | "paybill_account_rule"
+          | "till_number"
+          | "store_shortcode"
+          | "daraja_consumer_key"
+          | "daraja_consumer_secret"
+          | "daraja_passkey"
+          | "is_active"
+          | "is_default"
+          | "created_at"
+          | "updated_at"
+        >;
+        Update: Partial<PaymentMethodRow>;
+        Relationships: [];
+      };
+      routes: {
+        Row: RouteRow;
+        Insert: InsertOf<
+          RouteRow,
+          "id" | "stops" | "van_registration" | "created_at" | "updated_at"
+        >;
+        Update: Partial<RouteRow>;
+        Relationships: [];
+      };
+      parents: {
+        Row: ParentRow;
+        Insert: InsertOf<
+          ParentRow,
+          "id" | "email" | "notes" | "created_at" | "updated_at"
+        >;
+        Update: Partial<ParentRow>;
+        Relationships: [];
+      };
+      children: {
+        Row: ChildRow;
+        Insert: InsertOf<
+          ChildRow,
+          | "id"
+          | "route_id"
+          | "grade"
+          | "pickup_point"
+          | "monthly_fee_kes"
+          | "active"
+          | "created_at"
+          | "updated_at"
+        >;
+        Update: Partial<ChildRow>;
+        Relationships: [];
+      };
+      payments: {
+        Row: PaymentRow;
+        Insert: InsertOf<
+          PaymentRow,
+          | "id"
+          | "paid_kes"
+          | "status"
+          | "channel"
+          | "mpesa_receipt"
+          | "paid_at"
+          | "notes"
+          | "created_at"
+          | "updated_at"
+        >;
+        Update: Partial<PaymentRow>;
+        Relationships: [];
+      };
+      sms_logs: {
+        Row: SmsLogRow;
+        Insert: InsertOf<
+          SmsLogRow,
+          | "id"
+          | "parent_id"
+          | "child_id"
+          | "payment_id"
+          | "status"
+          | "provider_message_id"
+          | "error"
+          | "created_at"
+        >;
+        Update: Partial<SmsLogRow>;
+        Relationships: [];
+      };
+    };
+    Views: { [_ in never]: never };
+    Functions: { [_ in never]: never };
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
+  };
+}
+
+export type Tables<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Row"];
+
+export type TablesInsert<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Insert"];
+
+export type TablesUpdate<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Update"];

@@ -6,15 +6,41 @@ import { useState, type FormEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitting(true);
-    router.push("/");
+    setError(null);
+
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "");
+    const password = String(formData.get("password") ?? "");
+
+    try {
+      const supabase = createClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (signInError) {
+        setError(signInError.message);
+        return;
+      }
+      router.push("/");
+      router.refresh();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Could not sign in. Try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -29,7 +55,13 @@ export default function LoginPage() {
         Sign in to manage your children, routes and payments.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+      {error ? (
+        <p className="mt-4 rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-xs text-overdue">
+          {error}
+        </p>
+      ) : null}
+
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <Field label="Email address" htmlFor="login-email">
           <Input
             id="login-email"
@@ -59,15 +91,9 @@ export default function LoginPage() {
 
       <p className="mt-6 border-t border-line pt-4 text-sm text-muted">
         New transport provider?{" "}
-        <Link
-          href="/signup"
-          className="font-medium text-paid hover:underline"
-        >
+        <Link href="/signup" className="font-medium text-paid hover:underline">
           Create an account
         </Link>
-      </p>
-      <p className="mt-2 text-xs text-muted">
-        Prototype mode: any valid details open the dashboard.
       </p>
     </div>
   );

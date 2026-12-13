@@ -1,14 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Bus, LogOut } from "lucide-react";
 import { operator } from "@/lib/dummy-data";
+import { createClient } from "@/lib/supabase/client";
 import { cn, initials } from "@/lib/utils";
 import { isActivePath, navItems } from "./nav-config";
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  async function handleSignOut() {
+    try {
+      await createClient().auth.signOut();
+    } catch (error) {
+      console.error("Sign out failed", error);
+    }
+    router.replace("/login");
+    router.refresh();
+  }
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-line bg-card md:flex">
@@ -58,13 +70,14 @@ export function Sidebar() {
             </p>
             <p className="truncate text-xs text-muted">{operator.phone}</p>
           </div>
-          <Link
-            href="/login"
+          <button
+            type="button"
+            onClick={handleSignOut}
             aria-label="Sign out"
             className="flex h-9 w-9 items-center justify-center rounded-md text-muted hover:bg-background hover:text-foreground"
           >
             <LogOut className="h-4 w-4" />
-          </Link>
+          </button>
         </div>
       </div>
     </aside>

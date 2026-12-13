@@ -6,15 +6,62 @@ import { useState, type FormEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { createClient } from "@/lib/supabase/client";
 
 export default function SignUpPage() {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitting(true);
-    router.push("/");
+    setError(null);
+    setMessage(null);
+
+    const formData = new FormData(event.currentTarget);
+    const company = String(formData.get("company") ?? "");
+    const owner = String(formData.get("owner") ?? "");
+    const phone = String(formData.get("phone") ?? "");
+    const email = String(formData.get("email") ?? "");
+    const password = String(formData.get("password") ?? "");
+
+    try {
+      const supabase = createClient();
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: {
+            business_name: company,
+            owner_name: owner,
+            phone,
+          },
+        },
+      });
+      if (signUpError) {
+        setError(signUpError.message);
+        return;
+      }
+      if (data.session) {
+        router.push("/");
+        router.refresh();
+        return;
+      }
+      setMessage(
+        "Account created. Check your email to confirm it, then sign in.",
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not create the account. Try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -29,7 +76,18 @@ export default function SignUpPage() {
         Set up your shuttle or school van business in a minute.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+      {error ? (
+        <p className="mt-4 rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-xs text-overdue">
+          {error}
+        </p>
+      ) : null}
+      {message ? (
+        <p className="mt-4 rounded-md border border-paid/20 bg-paid/5 px-3 py-2 text-xs text-paid">
+          {message}
+        </p>
+      ) : null}
+
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <Field label="Shuttle or company name" htmlFor="signup-company">
           <Input
             id="signup-company"

@@ -53,6 +53,16 @@ Palette:
 
 Every stage must compile and run cleanly on `http://localhost:3000`. At the end of EVERY stage, list the exact localhost URLs and test steps, then STOP completely and ask the user for clarification/approval before starting the next stage.
 
+### 7. Stage completion and deployment protocol
+
+At the end of EVERY stage, before reporting results:
+
+1. Run `npx tsc --noEmit` and `npm run build` (production build) and fix every error.
+2. Stage and commit the work with a conventional message (e.g. `feat(stage-2): ...`).
+3. Push to the connected GitHub repository (`git push`) to trigger the Vercel deployment.
+4. Wait for the live Vercel deployment to finish and verify it (deployment status via Vercel CLI or dashboard, and the live URL responds).
+5. Only then report the stage results, list test steps, and STOP for user approval before the next stage.
+
 ## Environment
 
 Copy `.env.local.example` to `.env.local` and fill in real values. Never commit secrets.

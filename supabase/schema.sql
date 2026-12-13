@@ -1,0 +1,378 @@
+create extension if not exists pgcrypto;
+
+create table if not exists public.operators (
+  id uuid primary key default gen_random_uuid(),
+  auth_user_id uuid not null unique references auth.users (id) on delete cascade,
+  business_name text not null,
+  owner_name text not null default '',
+  phone text,
+  email text not null default '',
+  county text,
+  sender_id text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.payment_methods (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references public.operators (id) on delete cascade,
+  kind text not null check (kind in ('paybill', 'till')),
+  paybill_number text,
+  paybill_account_rule text check (paybill_account_rule in ('child_code', 'parent_phone')),
+  till_number text,
+  store_shortcode text,
+  daraja_consumer_key text,
+  daraja_consumer_secret text,
+  daraja_passkey text,
+  is_active boolean not null default true,
+  is_default boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint payment_methods_shape check (
+    (kind = 'paybill' and paybill_number is not null and paybill_account_rule is not null)
+    or (kind = 'till' and till_number is not null and store_shortcode is not null)
+  )
+);
+
+create index if not exists payment_methods_operator_idx
+  on public.payment_methods (operator_id);
+
+create unique index if not exists payment_methods_one_default_idx
+  on public.payment_methods (operator_id)
+  where is_default;
+
+create table if not exists public.routes (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references public.operators (id) on delete cascade,
+  name text not null,
+  stops text[] not null default '{}',
+  van_registration text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, operator_id)
+);
+
+create index if not exists routes_operator_idx on public.routes (operator_id);
+
+create table if not exists public.parents (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references public.operators (id) on delete cascade,
+  full_name text not null,
+  phone text not null,
+  email text,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, operator_id)
+);
+
+create index if not exists parents_operator_idx on public.parents (operator_id);
+
+create table if not exists public.children (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references public.operators (id) on delete cascade,
+  parent_id uuid not null,
+  route_id uuid references public.routes (id) on delete set null,
+  full_name text not null,
+  school_name text not null,
+  grade text,
+  pickup_point text,
+  monthly_fee_kes numeric(12, 2) not null default 0 check (monthly_fee_kes >= 0),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, operator_id),
+  constraint children_parent_fk foreign key (parent_id, operator_id)
+    references public.parents (id, operator_id) on delete cascade
+);
+
+create index if not exists children_operator_idx on public.children (operator_id);
+create index if not exists children_parent_idx on public.children (parent_id);
+create index if not exists children_route_idx on public.children (route_id);
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references public.operators (id) on delete cascade,
+  parent_id uuid not null,
+  child_id uuid not null,
+  period text not null,
+  amount_kes numeric(12, 2) not null check (amount_kes >= 0),
+  paid_kes numeric(12, 2) not null default 0 check (paid_kes >= 0),
+  status text not null default 'pending'
+    check (status in ('pending', 'partial', 'due_soon', 'paid', 'overdue')),
+  channel text not null default 'mpesa'
+    check (channel in ('mpesa', 'cash', 'bank_transfer')),
+  mpesa_receipt text,
+  due_date date not null,
+  paid_at timestamptz,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint payments_child_fk foreign key (child_id, operator_id)
+    references public.children (id, operator_id) on delete cascade,
+  constraint payments_parent_fk foreign key (parent_id, operator_id)
+    references public.parents (id, operator_id) on delete cascade
+);
+
+create index if not exists payments_operator_idx on public.payments (operator_id);
+create index if not exists payments_child_idx on public.payments (child_id);
+create index if not exists payments_status_idx on public.payments (operator_id, status);
+create index if not exists payments_due_date_idx on public.payments (due_date);
+
+create table if not exists public.sms_logs (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references public.operators (id) on delete cascade,
+  parent_id uuid references public.parents (id) on delete set null,
+  child_id uuid references public.children (id) on delete set null,
+  payment_id uuid references public.payments (id) on delete set null,
+  kind text not null check (kind in ('overdue_reminder', 'payment_receipt')),
+  to_phone text not null,
+  message text not null,
+  status text not null default 'queued'
+    check (status in ('queued', 'sent', 'delivered', 'failed')),
+  provider_message_id text,
+  error text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists sms_logs_operator_idx
+  on public.sms_logs (operator_id, created_at desc);
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists operators_set_updated_at on public.operators;
+create trigger operators_set_updated_at
+before update on public.operators
+for each row execute function public.set_updated_at();
+
+drop trigger if exists payment_methods_set_updated_at on public.payment_methods;
+create trigger payment_methods_set_updated_at
+before update on public.payment_methods
+for each row execute function public.set_updated_at();
+
+drop trigger if exists routes_set_updated_at on public.routes;
+create trigger routes_set_updated_at
+before update on public.routes
+for each row execute function public.set_updated_at();
+
+drop trigger if exists parents_set_updated_at on public.parents;
+create trigger parents_set_updated_at
+before update on public.parents
+for each row execute function public.set_updated_at();
+
+drop trigger if exists children_set_updated_at on public.children;
+create trigger children_set_updated_at
+before update on public.children
+for each row execute function public.set_updated_at();
+
+drop trigger if exists payments_set_updated_at on public.payments;
+create trigger payments_set_updated_at
+before update on public.payments
+for each row execute function public.set_updated_at();
+
+create or replace function public.handle_new_operator()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.operators (auth_user_id, business_name, owner_name, phone, email)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'business_name', 'My Shuttle'),
+    coalesce(new.raw_user_meta_data ->> 'owner_name', ''),
+    new.raw_user_meta_data ->> 'phone',
+    coalesce(new.email, '')
+  )
+  on conflict (auth_user_id) do nothing;
+  return new;
+end;
+$$;
+
+revoke all on function public.handle_new_operator() from public;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_operator();
+
+alter table public.operators enable row level security;
+alter table public.payment_methods enable row level security;
+alter table public.routes enable row level security;
+alter table public.parents enable row level security;
+alter table public.children enable row level security;
+alter table public.payments enable row level security;
+alter table public.sms_logs enable row level security;
+
+drop policy if exists operators_select_own on public.operators;
+create policy operators_select_own on public.operators
+for select to authenticated
+using (auth_user_id = (select auth.uid()));
+
+drop policy if exists operators_insert_own on public.operators;
+create policy operators_insert_own on public.operators
+for insert to authenticated
+with check (auth_user_id = (select auth.uid()));
+
+drop policy if exists operators_update_own on public.operators;
+create policy operators_update_own on public.operators
+for update to authenticated
+using (auth_user_id = (select auth.uid()))
+with check (auth_user_id = (select auth.uid()));
+
+drop policy if exists payment_methods_select_own on public.payment_methods;
+create policy payment_methods_select_own on public.payment_methods
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists payment_methods_insert_own on public.payment_methods;
+create policy payment_methods_insert_own on public.payment_methods
+for insert to authenticated
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists payment_methods_update_own on public.payment_methods;
+create policy payment_methods_update_own on public.payment_methods
+for update to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())))
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists payment_methods_delete_own on public.payment_methods;
+create policy payment_methods_delete_own on public.payment_methods
+for delete to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists routes_select_own on public.routes;
+create policy routes_select_own on public.routes
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists routes_insert_own on public.routes;
+create policy routes_insert_own on public.routes
+for insert to authenticated
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists routes_update_own on public.routes;
+create policy routes_update_own on public.routes
+for update to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())))
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists routes_delete_own on public.routes;
+create policy routes_delete_own on public.routes
+for delete to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists parents_select_own on public.parents;
+create policy parents_select_own on public.parents
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists parents_insert_own on public.parents;
+create policy parents_insert_own on public.parents
+for insert to authenticated
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists parents_update_own on public.parents;
+create policy parents_update_own on public.parents
+for update to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())))
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists parents_delete_own on public.parents;
+create policy parents_delete_own on public.parents
+for delete to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists children_select_own on public.children;
+create policy children_select_own on public.children
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists children_insert_own on public.children;
+create policy children_insert_own on public.children
+for insert to authenticated
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists children_update_own on public.children;
+create policy children_update_own on public.children
+for update to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())))
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists children_delete_own on public.children;
+create policy children_delete_own on public.children
+for delete to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists payments_select_own on public.payments;
+create policy payments_select_own on public.payments
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists payments_insert_own on public.payments;
+create policy payments_insert_own on public.payments
+for insert to authenticated
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists payments_update_own on public.payments;
+create policy payments_update_own on public.payments
+for update to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())))
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists payments_delete_own on public.payments;
+create policy payments_delete_own on public.payments
+for delete to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists sms_logs_select_own on public.sms_logs;
+create policy sms_logs_select_own on public.sms_logs
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists sms_logs_insert_own on public.sms_logs;
+create policy sms_logs_insert_own on public.sms_logs
+for insert to authenticated
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists sms_logs_update_own on public.sms_logs;
+create policy sms_logs_update_own on public.sms_logs
+for update to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())))
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists sms_logs_delete_own on public.sms_logs;
+create policy sms_logs_delete_own on public.sms_logs
+for delete to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+grant usage on schema public to authenticated;
+
+revoke all on
+  public.operators,
+  public.payment_methods,
+  public.routes,
+  public.parents,
+  public.children,
+  public.payments,
+  public.sms_logs
+from anon;
+
+grant select, insert, update, delete on
+  public.operators,
+  public.payment_methods,
+  public.routes,
+  public.parents,
+  public.children,
+  public.payments,
+  public.sms_logs
+to authenticated;

@@ -1,19 +1,10 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
-import {
-  Building2,
-  Bus,
-  CreditCard,
-  MessageSquareText,
-  Save,
-  X,
-  type LucideIcon,
-} from "lucide-react";
-import type { HashbackSettings, MpesaSettings } from "@/types";
+import { useState, type FormEvent } from "react";
+import { Building2, Bus, MessageSquareText, Save, X } from "lucide-react";
+import type { HashbackSettings } from "@/types";
 import {
   hashbackSettings,
-  mpesaSettings,
   operator,
   routes,
   vehicles,
@@ -22,34 +13,9 @@ import { cn, initials } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { SectionCard } from "@/components/ui/section-card";
 import { PageHeader } from "@/components/layout/page-header";
-
-function SectionCard({
-  title,
-  description,
-  icon: Icon,
-  children,
-}: {
-  title: string;
-  description: string;
-  icon: LucideIcon;
-  children: ReactNode;
-}) {
-  return (
-    <section className="rounded-lg border border-line bg-card">
-      <div className="flex items-start gap-3 border-b border-line px-4 py-4 md:px-5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-background text-muted">
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-          <p className="mt-0.5 text-xs text-muted">{description}</p>
-        </div>
-      </div>
-      <div className="px-4 py-4 md:px-5">{children}</div>
-    </section>
-  );
-}
+import { PaymentMethodsCard } from "./payment-methods-card";
 
 function Toggle({
   label,
@@ -103,18 +69,12 @@ export function SettingsView() {
     email: operator.email,
     county: operator.county ?? "",
   });
-  const [mpesa, setMpesa] = useState<MpesaSettings>(mpesaSettings);
   const [hashback, setHashback] =
     useState<HashbackSettings>(hashbackSettings);
 
   function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice("Operator profile saved (prototype).");
-  }
-
-  function handleSaveMpesa(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setNotice("M-Pesa payment details saved (prototype).");
   }
 
   function handleSaveHashback(event: FormEvent<HTMLFormElement>) {
@@ -303,64 +263,7 @@ export function SettingsView() {
           </div>
         </SectionCard>
 
-        <SectionCard
-          title="M-Pesa payment methods"
-          description="Where parents send school transport payments."
-          icon={CreditCard}
-        >
-          <form onSubmit={handleSaveMpesa} className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Paybill number" htmlFor="mpesa-paybill">
-                <Input
-                  id="mpesa-paybill"
-                  inputMode="numeric"
-                  value={mpesa.paybillNumber}
-                  onChange={(event) =>
-                    setMpesa((previous) => ({
-                      ...previous,
-                      paybillNumber: event.target.value,
-                    }))
-                  }
-                />
-              </Field>
-              <Field label="Paybill account" htmlFor="mpesa-account">
-                <Input
-                  id="mpesa-account"
-                  value={mpesa.paybillAccount}
-                  onChange={(event) =>
-                    setMpesa((previous) => ({
-                      ...previous,
-                      paybillAccount: event.target.value.toUpperCase(),
-                    }))
-                  }
-                />
-              </Field>
-              <Field label="Till number" htmlFor="mpesa-till">
-                <Input
-                  id="mpesa-till"
-                  inputMode="numeric"
-                  value={mpesa.tillNumber}
-                  onChange={(event) =>
-                    setMpesa((previous) => ({
-                      ...previous,
-                      tillNumber: event.target.value,
-                    }))
-                  }
-                />
-              </Field>
-            </div>
-            <p className="text-xs leading-5 text-muted">
-              Parents pay using these numbers. Receipts are matched to children
-              by account name.
-            </p>
-            <div className="flex justify-end">
-              <Button type="submit">
-                <Save className="h-4 w-4" />
-                Save M-Pesa
-              </Button>
-            </div>
-          </form>
-        </SectionCard>
+        <PaymentMethodsCard />
       </div>
 
       <SectionCard
