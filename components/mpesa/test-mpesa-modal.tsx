@@ -6,6 +6,7 @@ import type { ChildRecord } from "@/types";
 import type { StkPushResponse } from "@/lib/mpesa";
 import { formatKes } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
+import { notifyPaymentsChanged } from "@/lib/events";
 import { getChildren } from "@/lib/queries";
 import { useOperator } from "@/components/providers/operator-provider";
 import { Button } from "@/components/ui/button";
@@ -106,6 +107,7 @@ export function TestMpesaModal({ onClose }: { onClose: () => void }) {
             : child,
         ),
       );
+      notifyPaymentsChanged();
     } catch (cause) {
       setError(
         cause instanceof Error

@@ -16,6 +16,7 @@ import { KpiCard } from "@/components/dashboard/kpi-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
 import { createClient } from "@/lib/supabase/client";
+import { onPaymentsChanged } from "@/lib/events";
 import {
   buildFollowUps,
   getDashboardData,
@@ -43,6 +44,12 @@ export default function HomePage() {
   } = useOperator();
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(
+    () => onPaymentsChanged(() => setVersion((current) => current + 1)),
+    [],
+  );
 
   useEffect(() => {
     if (!operator) return;
@@ -72,11 +79,19 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [operator]);
+  }, [operator, version]);
 
   const firstName = operator?.owner_name?.split(" ")[0] || "Operator";
   const monthly = data?.monthly ?? emptyTotals;
   const termly = data?.termly ?? emptyTotals;
+  const monthlyExpected =
+    operator && operator.expected_monthly_kes > 0
+      ? operator.expected_monthly_kes
+      : monthly.expectedKes;
+  const termlyExpected =
+    operator && operator.expected_termly_kes > 0
+      ? operator.expected_termly_kes
+      : termly.expectedKes;
   const childCount = data?.children.length ?? 0;
   const overdueCount =
     data?.children.filter((child) => child.paymentStatus === "overdue")
@@ -147,8 +162,12 @@ export default function HomePage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <KpiCard
                 label="Expected"
-                amountKes={monthly.expectedKes}
-                hint={`${childCount} children`}
+                amountKes={monthlyExpected}
+                hint={
+                  operator && operator.expected_monthly_kes > 0
+                    ? "Target set in Settings"
+                    : `${childCount} children`
+                }
                 icon={Wallet}
                 tone="neutral"
               />
@@ -179,8 +198,12 @@ export default function HomePage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <KpiCard
                 label="Expected"
-                amountKes={termly.expectedKes}
-                hint="Term fees for all children"
+                amountKes={termlyExpected}
+                hint={
+                  operator && operator.expected_termly_kes > 0
+                    ? "Target set in Settings"
+                    : "Term fees for all children"
+                }
                 icon={Wallet}
                 tone="neutral"
               />

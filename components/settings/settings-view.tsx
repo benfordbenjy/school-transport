@@ -23,6 +23,7 @@ import { Field, Input } from "@/components/ui/field";
 import { SectionCard } from "@/components/ui/section-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
+import { CollectionTargetsCard } from "./collection-targets-card";
 import { DarajaCallbacksCard } from "./daraja-callbacks-card";
 import { PaymentMethodsCard } from "./payment-methods-card";
 import { ReminderRulesCard } from "./reminder-rules-card";
@@ -778,6 +779,15 @@ export function SettingsView({
 
       <ProfileCard
         key={operator.id}
+        operator={operator}
+        onSaved={(message) => {
+          setNotice(message);
+          refresh();
+        }}
+      />
+
+      <CollectionTargetsCard
+        key={`targets-${operator.id}`}
         operator={operator}
         onSaved={(message) => {
           setNotice(message);

@@ -9,6 +9,8 @@ create table if not exists public.operators (
   email text not null default '',
   county text,
   sender_id text,
+  expected_monthly_kes numeric(12, 2) not null default 0,
+  expected_termly_kes numeric(12, 2) not null default 0,
   overdue_reminders_enabled boolean not null default true,
   payment_receipts_enabled boolean not null default true,
   created_at timestamptz not null default now(),
@@ -19,6 +21,10 @@ alter table public.operators
   add column if not exists overdue_reminders_enabled boolean not null default true;
 alter table public.operators
   add column if not exists payment_receipts_enabled boolean not null default true;
+alter table public.operators
+  add column if not exists expected_monthly_kes numeric(12, 2) not null default 0;
+alter table public.operators
+  add column if not exists expected_termly_kes numeric(12, 2) not null default 0;
 
 create table if not exists public.payment_methods (
   id uuid primary key default gen_random_uuid(),

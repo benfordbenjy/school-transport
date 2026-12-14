@@ -7,6 +7,7 @@ import {
   ReceiptText,
   Search,
   Send,
+  Trash2,
   Upload,
   Wallet,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import type { ParentRow, RouteRow } from "@/types/database";
 import { formatKes } from "@/lib/format";
 import { cn, initials } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
+import { notifyPaymentsChanged } from "@/lib/events";
 import {
   getChildren,
   getParents,
@@ -24,6 +26,7 @@ import {
 import { queueReminder } from "@/lib/reminders";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
+import { Modal } from "@/components/ui/modal";
 import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
@@ -70,6 +73,8 @@ export function ChildrenView() {
     child: ChildRecord | null;
   }>({ open: false, child: null });
   const [paymentChild, setPaymentChild] = useState<ChildRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ChildRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [queued, setQueued] = useState<string[]>([]);
 
   useEffect(() => {
@@ -244,6 +249,7 @@ export function ChildrenView() {
         ? `Payment recorded, but the receipt SMS failed: ${payload.smsError}`
         : `Payment of ${formatKes(values.amountKes)} recorded. Receipt SMS queued.`,
     );
+    notifyPaymentsChanged();
   }
 
   async function handleReminder(child: ChildRecord) {
@@ -257,6 +263,51 @@ export function ChildrenView() {
       setError(
         cause instanceof Error ? cause.message : "Could not queue the reminder.",
       );
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget || !operator) return;
+    const operatorId = operator.id;
+    setDeleting(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const { error: childError } = await supabase
+        .from("children")
+        .delete()
+        .eq("id", deleteTarget.id);
+      if (childError) throw new Error(childError.message);
+
+      const siblings = records.filter(
+        (item) =>
+          item.parentId === deleteTarget.parentId &&
+          item.id !== deleteTarget.id,
+      );
+      let message = `${deleteTarget.fullName} was deleted.`;
+      if (siblings.length === 0) {
+        const { error: parentError } = await supabase
+          .from("parents")
+          .delete()
+          .eq("id", deleteTarget.parentId);
+        if (parentError) throw new Error(parentError.message);
+        message = `${deleteTarget.fullName} and their parent contact were deleted.`;
+      }
+
+      const [childList, parentList] = await Promise.all([
+        getChildren(supabase, operatorId),
+        getParents(supabase, operatorId),
+      ]);
+      setRecords(childList);
+      setParentOptions(parentList);
+      setDeleteTarget(null);
+      setNotice(message);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Could not delete the record.",
+      );
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -510,6 +561,15 @@ export function ChildrenView() {
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setDeleteTarget(child)}
+                              aria-label={`Delete ${child.fullName}`}
+                              className="text-overdue hover:bg-overdue/10 hover:text-overdue"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -601,6 +661,15 @@ export function ChildrenView() {
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setDeleteTarget(child)}
+                        aria-label={`Delete ${child.fullName}`}
+                        className="text-overdue hover:bg-overdue/10 hover:text-overdue"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
                   </article>
                 );
@@ -677,6 +746,46 @@ export function ChildrenView() {
           onClose={() => setPaymentChild(null)}
           onSave={handleSavePayment}
         />
+      ) : null}
+      {deleteTarget ? (
+        <Modal
+          open
+          onClose={() => setDeleteTarget(null)}
+          title="Delete child record"
+          description="This cannot be undone."
+        >
+          <div className="space-y-4">
+            <p className="text-sm leading-6 text-foreground">
+              Delete{" "}
+              <span className="font-medium">{deleteTarget.fullName}</span>?
+            </p>
+            <p className="text-xs leading-5 text-muted">
+              {records.filter(
+                (item) =>
+                  item.parentId === deleteTarget.parentId &&
+                  item.id !== deleteTarget.id,
+              ).length === 0
+                ? `Their parent contact ${deleteTarget.parent.fullName} has no other children, so it will be deleted too. All payments for this child will be removed.`
+                : `Their parent contact ${deleteTarget.parent.fullName} has other children and will be kept. All payments for this child will be removed.`}
+            </p>
+            <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => void handleDelete()}
+                disabled={deleting}
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       ) : null}
     </div>
   );
