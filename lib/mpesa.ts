@@ -195,6 +195,16 @@ export async function allocateMpesaPayment(
   );
 }
 
+export interface RegisterCallbacksResult {
+  ok: boolean;
+  environment: "sandbox" | "production";
+  shortcode: string;
+  confirmationUrl: string;
+  validationUrl: string;
+  response: Record<string, unknown> | null;
+  error: string | null;
+}
+
 export function isCallbackAuthorized(url: URL): boolean {
   const secret = process.env.MPESA_CALLBACK_SECRET;
   if (!secret) return false;

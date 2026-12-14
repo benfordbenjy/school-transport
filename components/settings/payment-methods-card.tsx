@@ -6,6 +6,7 @@ import {
   Pencil,
   Plus,
   Power,
+  ShieldCheck,
   Smartphone,
   Star,
   X,
@@ -15,6 +16,7 @@ import type {
   PaymentMethodKind,
   PaymentMethodRow,
 } from "@/types/database";
+import type { RegisterCallbacksResult } from "@/lib/mpesa";
 import { createClient } from "@/lib/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -87,6 +89,9 @@ function smsInstructions(form: MethodFormState): string {
 export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
   const [operatorId, setOperatorId] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [registerResult, setRegisterResult] =
+    useState<RegisterCallbacksResult | null>(null);
   const [methods, setMethods] = useState<PaymentMethodRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -159,6 +164,53 @@ export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
           )
         ? "connected"
         : "pending";
+
+  const darajaMethod =
+    methods.find(
+      (method) =>
+        method.is_active &&
+        method.is_default &&
+        method.daraja_consumer_key &&
+        method.daraja_consumer_secret,
+    ) ??
+    methods.find(
+      (method) =>
+        method.is_active &&
+        method.daraja_consumer_key &&
+        method.daraja_consumer_secret,
+    ) ??
+    null;
+
+  async function handleRegisterCallbacks() {
+    if (!darajaMethod) return;
+    setRegistering(true);
+    setRegisterResult(null);
+    setError(null);
+    try {
+      const response = await fetch("/api/mpesa/register-callbacks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentMethodId: darajaMethod.id }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | (RegisterCallbacksResult & { error?: string })
+        | null;
+      if (!response.ok || !payload) {
+        throw new Error(
+          payload?.error ?? `Request failed (${response.status}).`,
+        );
+      }
+      setRegisterResult(payload);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not register the callback URLs.",
+      );
+    } finally {
+      setRegistering(false);
+    }
+  }
 
   async function handleWizardSave(result: ConnectMpesaResult) {
     if (!operatorId) {
@@ -361,15 +413,59 @@ export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
             </Badge>
             <span className="text-xs text-muted">Daraja API status</span>
           </div>
-          <Button
-            size="sm"
-            onClick={() => setWizardOpen(true)}
-            disabled={!operatorId}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Connect M-Pesa
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void handleRegisterCallbacks()}
+              disabled={!operatorId || registering || !darajaMethod}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {registering
+                ? "Registering..."
+                : "Register URLs with Daraja"}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setWizardOpen(true)}
+              disabled={!operatorId}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Connect M-Pesa
+            </Button>
+          </div>
         </div>
+
+        {registerResult ? (
+          <div
+            className={`rounded-md border px-3 py-2 text-xs ${
+              registerResult.ok
+                ? "border-paid/20 bg-paid/5"
+                : "border-due/20 bg-due/5"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-medium text-foreground">
+                Daraja registration · {registerResult.environment} · shortcode{" "}
+                {registerResult.shortcode}
+              </p>
+              <Badge tone={registerResult.ok ? "paid" : "due"}>
+                {registerResult.ok ? "Response received" : "Check response"}
+              </Badge>
+            </div>
+            {registerResult.response ? (
+              <pre className="mt-2 max-h-40 overflow-auto rounded bg-background p-2 text-[11px] text-muted">
+                {JSON.stringify(registerResult.response, null, 2)}
+              </pre>
+            ) : null}
+            {registerResult.error ? (
+              <p className="mt-1 text-overdue">{registerResult.error}</p>
+            ) : null}
+            <p className="mt-1 font-mono text-[10px] break-all text-muted">
+              {registerResult.confirmationUrl}
+            </p>
+          </div>
+        ) : null}
 
         {error ? (
           <div className="flex items-start justify-between gap-3 rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-xs text-overdue">
