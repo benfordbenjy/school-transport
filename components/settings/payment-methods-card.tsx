@@ -478,7 +478,7 @@ export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
               <p className="mt-1 text-overdue">{registerResult.error}</p>
             ) : null}
             <p className="mt-1 font-mono text-[10px] break-all text-muted">
-              {registerResult.confirmationUrl}
+              {registerResult.endpoint} · {registerResult.confirmationUrl}
             </p>
           </div>
         ) : null}

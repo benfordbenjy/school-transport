@@ -148,12 +148,23 @@ export async function POST(request: Request) {
       );
     }
 
-    const registerResponse = await fetch(
-      `${base}/mpesa/c2b/v1/registerurl`,
-      {
+    const accessToken = tokenPayload.access_token.trim();
+    const registerPaths = [
+      "/mpesa/c2b/v2/registerurl",
+      "/mpesa/c2b/v1/registerurl",
+    ];
+
+    let endpoint = registerPaths[0];
+    let registerStatus = 0;
+    let registerOk = false;
+    let registerPayload: Record<string, unknown> | null = null;
+
+    for (const path of registerPaths) {
+      endpoint = path;
+      const registerResponse = await fetch(`${base}${path}`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${tokenPayload.access_token}`,
+          Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -164,25 +175,24 @@ export async function POST(request: Request) {
         }),
         cache: "no-store",
         signal: AbortSignal.timeout(15000),
-      },
-    );
-    const registerPayload = (await registerResponse
-      .json()
-      .catch(() => null)) as Record<string, unknown> | null;
+      });
+      registerStatus = registerResponse.status;
+      registerOk = registerResponse.ok;
+      registerPayload = (await registerResponse
+        .json()
+        .catch(() => null)) as Record<string, unknown> | null;
+      if (registerOk) break;
+    }
 
     const result: RegisterCallbacksResult = {
-      ok: registerResponse.ok,
-      environment:
-        process.env.MPESA_ENVIRONMENT === "production"
-          ? "production"
-          : "sandbox",
+      ok: registerOk,
+      environment,
+      endpoint,
       shortcode,
       confirmationUrl: maskSecret(confirmationUrl),
       validationUrl: maskSecret(validationUrl),
       response: registerPayload,
-      error: registerResponse.ok
-        ? null
-        : `Daraja returned ${registerResponse.status}.`,
+      error: registerOk ? null : `Daraja returned ${registerStatus}.`,
     };
     return NextResponse.json(result);
   } catch (cause) {

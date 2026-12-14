@@ -198,6 +198,7 @@ export async function allocateMpesaPayment(
 export interface RegisterCallbacksResult {
   ok: boolean;
   environment: "sandbox" | "production";
+  endpoint: string;
   shortcode: string;
   confirmationUrl: string;
   validationUrl: string;
