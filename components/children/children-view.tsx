@@ -8,7 +8,6 @@ import { formatKes } from "@/lib/format";
 import { cn, initials } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import {
-  currentPeriod,
   getChildren,
   getParents,
   getRoutes,
@@ -201,31 +200,36 @@ export function ChildrenView() {
 
   async function handleSavePayment(values: PaymentFormValues) {
     if (!operator) throw new Error("Sign in to record payments.");
-    const child = records.find((item) => item.id === values.childId);
-    if (!child) throw new Error("Child not found.");
-    const supabase = createClient();
-    const period = currentPeriod();
+    const operatorId = operator.id;
 
-    const { error: insertError } = await supabase.from("payments").insert({
-      operator_id: operator.id,
-      parent_id: child.parentId,
-      child_id: child.id,
-      period,
-      amount_kes: child.monthlyFeeKes,
-      paid_kes: values.amountKes,
-      status: values.amountKes >= child.balanceKes ? "paid" : "partial",
-      channel: values.channel,
-      mpesa_receipt: values.mpesaReceipt || null,
-      due_date: `${period}-05`,
-      paid_at: new Date().toISOString(),
-      notes: values.notes || null,
+    const response = await fetch("/api/payments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        childId: values.childId,
+        amountKes: values.amountKes,
+        channel: values.channel,
+        mpesaReceipt: values.mpesaReceipt,
+        notes: values.notes,
+      }),
     });
-    if (insertError) throw new Error(insertError.message);
+    const payload = (await response.json().catch(() => null)) as
+      | { error?: string; smsError?: string | null }
+      | null;
+    if (!response.ok) {
+      throw new Error(
+        payload?.error ?? `Payment failed (${response.status}).`,
+      );
+    }
 
-    const refreshed = await getChildren(supabase, operator.id);
+    const refreshed = await getChildren(createClient(), operatorId);
     setRecords(refreshed);
     setPaymentChild(null);
-    setNotice(`Payment of ${formatKes(values.amountKes)} recorded.`);
+    setNotice(
+      payload?.smsError
+        ? `Payment recorded, but the receipt SMS failed: ${payload.smsError}`
+        : `Payment of ${formatKes(values.amountKes)} recorded. Receipt SMS queued.`,
+    );
   }
 
   async function handleReminder(child: ChildRecord) {

@@ -21,6 +21,7 @@ import { Field, Input } from "@/components/ui/field";
 import { SectionCard } from "@/components/ui/section-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
+import { DarajaCallbacksCard } from "./daraja-callbacks-card";
 import { PaymentMethodsCard } from "./payment-methods-card";
 
 function Toggle({
@@ -659,7 +660,13 @@ function HashbackCard({
   );
 }
 
-export function SettingsView() {
+export function SettingsView({
+  appOrigin,
+  hasCallbackSecret,
+}: {
+  appOrigin: string;
+  hasCallbackSecret: boolean;
+}) {
   const { operator, loading, error: operatorError, refresh } = useOperator();
   const [notice, setNotice] = useState<string | null>(null);
   const [routes, setRoutes] = useState<RouteRow[]>([]);
@@ -757,6 +764,11 @@ export function SettingsView() {
         />
         <PaymentMethodsCard />
       </div>
+
+      <DarajaCallbacksCard
+        appOrigin={appOrigin}
+        hasCallbackSecret={hasCallbackSecret}
+      />
 
       <HashbackCard operator={operator} onSaved={setNotice} />
     </div>

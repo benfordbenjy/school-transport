@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SmsKind } from "@/types";
 import type { Database, SmsLogRow } from "@/types/database";
+import { formatKes } from "@/lib/format";
 import { normalizeKenyanPhone } from "@/lib/phone";
 
 export type HashbackMode = "sandbox" | "live";
@@ -185,4 +186,39 @@ export async function sendHashbackSms(
     error,
     logId: data.id,
   };
+}
+
+export interface PaymentReceiptInput {
+  operatorId: string;
+  parentId: string;
+  childId: string;
+  paymentId: string;
+  toPhone: string;
+  childName: string;
+  amountKes: number;
+  receiptCode: string | null;
+  remainingBalanceKes: number;
+  businessName: string;
+  senderId?: string | null;
+}
+
+export async function sendPaymentReceipt(
+  supabase: SupabaseClient<Database>,
+  input: PaymentReceiptInput,
+): Promise<HashbackSendResult> {
+  const receipt = input.receiptCode
+    ? ` M-Pesa receipt ${input.receiptCode}.`
+    : "";
+  const message = `Payment received: ${formatKes(input.amountKes)} for ${input.childName}.${receipt} Balance ${formatKes(input.remainingBalanceKes)}. Asante, ${input.businessName}.`;
+
+  return sendHashbackSms(supabase, {
+    operatorId: input.operatorId,
+    parentId: input.parentId,
+    childId: input.childId,
+    paymentId: input.paymentId,
+    kind: "payment_receipt",
+    to: input.toPhone,
+    message,
+    senderId: input.senderId,
+  });
 }

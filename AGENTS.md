@@ -71,6 +71,7 @@ Copy `.env.local.example` to `.env.local` and fill in real values. Never commit 
 
 - Replace the placeholder HashBack values with real ones: `HASHBACK_API_KEY`, `HASHBACK_SENDER_ID`, and set `HASHBACK_MODE=live` in Vercel (keep `sandbox` while testing). Remind the user to do this before the final production release.
 - Re-enable email confirmation with a real SMTP provider before production (Supabase Auth → Email). It may stay off during development to avoid the built-in email rate limit, but production must have it on. Always remind the user of this before the final production release.
+- Before enabling live M-Pesa Daraja webhooks, set the Daraja credentials on the payment method and `MPESA_CALLBACK_SECRET` in Vercel, then register the callback URLs shown in Settings with Daraja.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

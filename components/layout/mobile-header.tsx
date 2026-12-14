@@ -1,6 +1,7 @@
 "use client";
 
 import { Bus } from "lucide-react";
+import { TestMpesaButton } from "@/components/mpesa/test-mpesa-button";
 import { useOperator } from "@/components/providers/operator-provider";
 
 export function MobileHeader() {
@@ -17,6 +18,7 @@ export function MobileHeader() {
         </p>
         <p className="text-[11px] text-muted">Operator workspace</p>
       </div>
+      <TestMpesaButton compact />
     </header>
   );
 }

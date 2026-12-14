@@ -1,0 +1,213 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ChildRow, Database } from "@/types/database";
+import { computeLedger } from "@/lib/billing";
+
+export interface C2bConfirmationPayload {
+  TransactionType?: string;
+  TransID: string;
+  TransTime: string;
+  TransAmount: string;
+  BusinessShortCode: string;
+  BillRefNumber?: string;
+  InvoiceNumber?: string;
+  OrgAccountBalance?: string;
+  MSISDN: string;
+  FirstName?: string;
+  MiddleName?: string;
+  LastName?: string;
+}
+
+export interface C2bConfirmationResponse {
+  ResultCode: number;
+  ResultDesc: string;
+}
+
+export interface StkCallbackMetadataItem {
+  Name: string;
+  Value?: string | number;
+}
+
+export interface StkCallbackPayload {
+  Body: {
+    stkCallback: {
+      MerchantRequestID: string;
+      CheckoutRequestID: string;
+      ResultCode: number;
+      ResultDesc: string;
+      CallbackMetadata?: { Item: StkCallbackMetadataItem[] };
+    };
+  };
+}
+
+export interface MpesaCallbackResponse {
+  ResultCode: number;
+  ResultDesc: string;
+}
+
+export interface StkPushInput {
+  childId: string;
+  amountKes: number;
+  channel: "paybill" | "till";
+  phone?: string;
+}
+
+export interface StkPushAllocation {
+  status: "allocated" | "unallocated";
+  childName: string | null;
+  receiptCode: string | null;
+  remainingBalanceKes: number | null;
+  smsStatus: string | null;
+  smsError: string | null;
+}
+
+export interface StkPushResponse {
+  MerchantRequestID: string;
+  CheckoutRequestID: string;
+  ResponseCode: string;
+  ResponseDescription: string;
+  CustomerMessage: string;
+  simulated: boolean;
+  allocation: StkPushAllocation;
+}
+
+export interface MpesaAllocation {
+  status: "allocated" | "unallocated";
+  operatorId: string | null;
+  parentId: string | null;
+  childId: string | null;
+  childName: string | null;
+  reason: string | null;
+}
+
+type MpesaClient = SupabaseClient<Database>;
+
+function unallocated(reason: string): MpesaAllocation {
+  return {
+    status: "unallocated",
+    operatorId: null,
+    parentId: null,
+    childId: null,
+    childName: null,
+    reason,
+  };
+}
+
+function allocatedFromChild(child: ChildRow): MpesaAllocation {
+  return {
+    status: "allocated",
+    operatorId: child.operator_id,
+    parentId: child.parent_id,
+    childId: child.id,
+    childName: child.full_name,
+    reason: null,
+  };
+}
+
+async function findByPhone(
+  client: MpesaClient,
+  phone: string,
+): Promise<MpesaAllocation | null> {
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return null;
+  const normalized = digits.startsWith("254")
+    ? digits
+    : digits.startsWith("0")
+      ? `254${digits.slice(1)}`
+      : digits.length === 9
+        ? `254${digits}`
+        : digits;
+  const candidates = [normalized, `+${normalized}`, `0${normalized.slice(3)}`];
+
+  const { data: parent, error } = await client
+    .from("parents")
+    .select("*")
+    .in("phone", candidates)
+    .limit(1)
+    .maybeSingle();
+  if (error || !parent) return null;
+
+  const { data: children } = await client
+    .from("children")
+    .select("*")
+    .eq("parent_id", parent.id);
+  if (!children || children.length === 0) return null;
+
+  const { data: payments } = await client
+    .from("payments")
+    .select("child_id, period, paid_kes")
+    .in(
+      "child_id",
+      children.map((child) => child.id),
+    );
+
+  let bestChild = children[0];
+  let bestBalance = -1;
+  for (const child of children) {
+    const ledger = computeLedger({
+      feeKes: child.monthly_fee_kes,
+      nextDueDate: child.next_due_date,
+      payments: (payments ?? [])
+        .filter((payment) => payment.child_id === child.id)
+        .map((payment) => ({
+          period: payment.period,
+          paid_kes: payment.paid_kes,
+        })),
+    });
+    if (ledger.balanceKes > bestBalance) {
+      bestBalance = ledger.balanceKes;
+      bestChild = child;
+    }
+  }
+
+  return allocatedFromChild(bestChild);
+}
+
+export async function allocateMpesaPayment(
+  client: MpesaClient,
+  input: { accountReference?: string | null; phone?: string | null },
+): Promise<MpesaAllocation> {
+  const reference = input.accountReference?.trim();
+
+  if (reference) {
+    const { data: child } = await client
+      .from("children")
+      .select("*")
+      .eq("payment_code", reference.toUpperCase())
+      .limit(1)
+      .maybeSingle();
+    if (child) return allocatedFromChild(child);
+
+    if (/^(\+?254|0)\d{9}$/.test(reference.replace(/[\s-]/g, ""))) {
+      const byReferencePhone = await findByPhone(client, reference);
+      if (byReferencePhone) return byReferencePhone;
+    }
+  }
+
+  if (input.phone) {
+    const byPhone = await findByPhone(client, input.phone);
+    if (byPhone) return byPhone;
+  }
+
+  return unallocated(
+    reference
+      ? `No child or parent matched "${reference}".`
+      : "No child or parent matched this payment.",
+  );
+}
+
+export function isCallbackAuthorized(url: URL): boolean {
+  const secret = process.env.MPESA_CALLBACK_SECRET;
+  if (!secret) return false;
+  return url.searchParams.get("key") === secret;
+}
+
+export function generateReceiptCode(): string {
+  return crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
+}
+
+export function callbackMetadataValue(
+  items: StkCallbackMetadataItem[] | undefined,
+  name: string,
+): string | number | undefined {
+  return items?.find((item) => item.Name === name)?.Value;
+}

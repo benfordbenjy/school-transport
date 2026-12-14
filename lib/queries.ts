@@ -8,6 +8,7 @@ import type {
   PeriodTotals,
   SmsLogWithRecipient,
 } from "@/types";
+import { computeLedger, type LedgerPayment } from "@/lib/billing";
 import type {
   ChildRow,
   Database,
@@ -116,24 +117,14 @@ function toParent(row: ParentRow): Parent {
   };
 }
 
-function deriveStatus(feeKes: number, paidKes: number): PaymentStatus {
-  if (feeKes > 0 && paidKes >= feeKes) return "paid";
-  if (paidKes > 0) return "partial";
-  if (new Date().getDate() > 5) return "overdue";
-  return "due_soon";
-}
-
 function buildChildRecords(records: OperatorRecords): ChildRecord[] {
-  const period = currentPeriod();
   const parentById = new Map(records.parents.map((row) => [row.id, row]));
   const routeById = new Map(records.routes.map((row) => [row.id, row]));
-  const paidByChild = new Map<string, number>();
+  const paymentsByChild = new Map<string, LedgerPayment[]>();
   for (const payment of records.payments) {
-    if (payment.period !== period) continue;
-    paidByChild.set(
-      payment.child_id,
-      (paidByChild.get(payment.child_id) ?? 0) + payment.paid_kes,
-    );
+    const entries = paymentsByChild.get(payment.child_id) ?? [];
+    entries.push({ period: payment.period, paid_kes: payment.paid_kes });
+    paymentsByChild.set(payment.child_id, entries);
   }
 
   return records.children
@@ -141,7 +132,11 @@ function buildChildRecords(records: OperatorRecords): ChildRecord[] {
       const parentRow = parentById.get(child.parent_id);
       if (!parentRow) return null;
       const route = child.route_id ? routeById.get(child.route_id) : undefined;
-      const paidKes = paidByChild.get(child.id) ?? 0;
+      const ledger = computeLedger({
+        feeKes: child.monthly_fee_kes,
+        nextDueDate: child.next_due_date,
+        payments: paymentsByChild.get(child.id) ?? [],
+      });
       const base: Child = {
         id: child.id,
         operatorId: child.operator_id,
@@ -164,8 +159,8 @@ function buildChildRecords(records: OperatorRecords): ChildRecord[] {
         parent: toParent(parentRow),
         routeName: route?.name ?? null,
         vanRegistration: route?.van_registration ?? null,
-        paymentStatus: deriveStatus(child.monthly_fee_kes, paidKes),
-        balanceKes: Math.max(0, child.monthly_fee_kes - paidKes),
+        paymentStatus: ledger.paymentStatus,
+        balanceKes: ledger.balanceKes,
       } satisfies ChildRecord;
     })
     .filter((child): child is ChildRecord => child !== null)

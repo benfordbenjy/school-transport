@@ -1,0 +1,101 @@
+export type LedgerStatus =
+  | "CLEARED"
+  | "PARTIAL"
+  | "DUE_SOON"
+  | "OVERDUE"
+  | "UPCOMING";
+
+export interface LedgerPayment {
+  period: string;
+  paid_kes: number;
+}
+
+export interface LedgerInput {
+  feeKes: number;
+  nextDueDate: string | null;
+  payments: LedgerPayment[];
+  today?: Date;
+}
+
+export interface LedgerEntry {
+  expectedKes: number;
+  appliedKes: number;
+  balanceKes: number;
+  creditKes: number;
+  status: LedgerStatus;
+  paymentStatus: "paid" | "partial" | "due_soon" | "overdue" | "pending";
+  nextDueDate: string | null;
+}
+
+const paymentStatusByLedger: Record<
+  LedgerStatus,
+  LedgerEntry["paymentStatus"]
+> = {
+  CLEARED: "paid",
+  PARTIAL: "partial",
+  DUE_SOON: "due_soon",
+  OVERDUE: "overdue",
+  UPCOMING: "pending",
+};
+
+function periodOf(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function daysUntil(dateIso: string, today: Date): number {
+  const due = new Date(`${dateIso.slice(0, 10)}T00:00:00`);
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((due.getTime() - start.getTime()) / 86400000);
+}
+
+export function computeLedger({
+  feeKes,
+  nextDueDate,
+  payments,
+  today = new Date(),
+}: LedgerInput): LedgerEntry {
+  const current = periodOf(today);
+  const paidByPeriod = new Map<string, number>();
+  for (const payment of payments) {
+    paidByPeriod.set(
+      payment.period,
+      (paidByPeriod.get(payment.period) ?? 0) + payment.paid_kes,
+    );
+  }
+
+  let credit = 0;
+  const priorPeriods = [...paidByPeriod.keys()]
+    .filter((period) => period < current)
+    .sort();
+  for (const period of priorPeriods) {
+    const available = (paidByPeriod.get(period) ?? 0) + credit;
+    credit = Math.max(0, available - feeKes);
+  }
+
+  const appliedKes = (paidByPeriod.get(current) ?? 0) + credit;
+  const balanceKes = Math.max(0, feeKes - appliedKes);
+  const creditKes = Math.max(0, appliedKes - feeKes);
+
+  let status: LedgerStatus;
+  if (feeKes === 0 || balanceKes === 0) {
+    status = "CLEARED";
+  } else if (nextDueDate && daysUntil(nextDueDate, today) < 0) {
+    status = "OVERDUE";
+  } else if (appliedKes > 0) {
+    status = "PARTIAL";
+  } else if (nextDueDate && daysUntil(nextDueDate, today) <= 5) {
+    status = "DUE_SOON";
+  } else {
+    status = "UPCOMING";
+  }
+
+  return {
+    expectedKes: feeKes,
+    appliedKes,
+    balanceKes,
+    creditKes,
+    status,
+    paymentStatus: paymentStatusByLedger[status],
+    nextDueDate,
+  };
+}
