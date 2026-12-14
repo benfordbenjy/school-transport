@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, Search, Send, Wallet } from "lucide-react";
+import { Pencil, Plus, Search, Send, Upload, Wallet } from "lucide-react";
 import type { ChildRecord, PaymentStatus } from "@/types";
-import type { RouteRow } from "@/types/database";
+import type { ParentRow, RouteRow } from "@/types/database";
 import { formatKes } from "@/lib/format";
 import { cn, initials } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
-import { currentPeriod, getChildren, getRoutes } from "@/lib/queries";
+import {
+  currentPeriod,
+  getChildren,
+  getParents,
+  getRoutes,
+  nextPaymentCode,
+} from "@/lib/queries";
 import { queueReminder } from "@/lib/reminders";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
@@ -15,6 +21,7 @@ import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
 import { ChildModal } from "./child-modal";
+import { CsvImportModal } from "./csv-import-modal";
 import { PaymentModal, type PaymentFormValues } from "./payment-modal";
 
 type StatusFilter = "all" | "overdue" | "partial" | "cleared";
@@ -37,6 +44,8 @@ export function ChildrenView() {
   const { operator, loading: operatorLoading } = useOperator();
   const [records, setRecords] = useState<ChildRecord[]>([]);
   const [routeOptions, setRouteOptions] = useState<RouteRow[]>([]);
+  const [parentOptions, setParentOptions] = useState<ParentRow[]>([]);
+  const [importOpen, setImportOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -58,13 +67,15 @@ export function ChildrenView() {
     async function load() {
       try {
         const supabase = createClient();
-        const [childList, routeList] = await Promise.all([
+        const [childList, routeList, parentList] = await Promise.all([
           getChildren(supabase, operatorId),
           getRoutes(supabase, operatorId),
+          getParents(supabase, operatorId),
         ]);
         if (!cancelled) {
           setRecords(childList);
           setRouteOptions(routeList);
+          setParentOptions(parentList);
           setError(null);
         }
       } catch (cause) {
@@ -113,8 +124,12 @@ export function ChildrenView() {
     if (!operator) throw new Error("Sign in to save children.");
     const supabase = createClient();
     const isEdit = records.some((item) => item.id === record.id);
+    const parentExists = parentOptions.some(
+      (parent) => parent.id === record.parent.id,
+    );
 
-    if (isEdit) {
+    let parentId = record.parent.id;
+    if (parentExists) {
       const { error: parentError } = await supabase
         .from("parents")
         .update({
@@ -123,21 +138,8 @@ export function ChildrenView() {
           email: record.parent.email,
           notes: record.parent.notes,
         })
-        .eq("id", record.parent.id);
+        .eq("id", parentId);
       if (parentError) throw new Error(parentError.message);
-
-      const { error: childError } = await supabase
-        .from("children")
-        .update({
-          full_name: record.fullName,
-          school_name: record.schoolName,
-          grade: record.grade,
-          route_id: record.routeId,
-          pickup_point: record.pickupPoint,
-          monthly_fee_kes: record.monthlyFeeKes,
-        })
-        .eq("id", record.id);
-      if (childError) throw new Error(childError.message);
     } else {
       const { data: parentRow, error: parentError } = await supabase
         .from("parents")
@@ -151,22 +153,48 @@ export function ChildrenView() {
         .select("id")
         .single();
       if (parentError) throw new Error(parentError.message);
+      parentId = parentRow.id;
+    }
 
+    if (isEdit) {
+      const { error: childError } = await supabase
+        .from("children")
+        .update({
+          parent_id: parentId,
+          full_name: record.fullName,
+          school_name: record.schoolName,
+          grade: record.grade,
+          route_id: record.routeId,
+          pickup_point: record.pickupPoint,
+          monthly_fee_kes: record.monthlyFeeKes,
+          billing_cycle: record.billingCycle,
+          next_due_date: record.nextDueDate,
+        })
+        .eq("id", record.id);
+      if (childError) throw new Error(childError.message);
+    } else {
       const { error: childError } = await supabase.from("children").insert({
         operator_id: operator.id,
-        parent_id: parentRow.id,
+        parent_id: parentId,
         route_id: record.routeId,
         full_name: record.fullName,
         school_name: record.schoolName,
         grade: record.grade,
         pickup_point: record.pickupPoint,
         monthly_fee_kes: record.monthlyFeeKes,
+        payment_code: record.paymentCode,
+        billing_cycle: record.billingCycle,
+        next_due_date: record.nextDueDate,
       });
       if (childError) throw new Error(childError.message);
     }
 
-    const refreshed = await getChildren(supabase, operator.id);
-    setRecords(refreshed);
+    const [refreshedChildren, refreshedParents] = await Promise.all([
+      getChildren(supabase, operator.id),
+      getParents(supabase, operator.id),
+    ]);
+    setRecords(refreshedChildren);
+    setParentOptions(refreshedParents);
     setChildModal({ open: false, child: null });
     setNotice(`${record.fullName} saved.`);
   }
@@ -222,13 +250,23 @@ export function ChildrenView() {
         title="Children"
         description="Registered children, their parents and fee status."
         actions={
-          <Button
-            onClick={() => setChildModal({ open: true, child: null })}
-            disabled={!operator}
-          >
-            <Plus className="h-4 w-4" />
-            Register child
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setImportOpen(true)}
+              disabled={!operator}
+            >
+              <Upload className="h-4 w-4" />
+              Import CSV
+            </Button>
+            <Button
+              onClick={() => setChildModal({ open: true, child: null })}
+              disabled={!operator}
+            >
+              <Plus className="h-4 w-4" />
+              Register child
+            </Button>
+          </>
         }
       />
 
@@ -377,6 +415,12 @@ export function ChildrenView() {
                           <p className="text-xs text-muted">
                             {child.schoolName} · {child.grade ?? "No grade"}
                           </p>
+                          <p className="mt-0.5 font-mono text-[11px] text-muted">
+                            {child.paymentCode ?? "No code"} ·{" "}
+                            {child.billingCycle === "monthly"
+                              ? "Monthly"
+                              : "Termly"}
+                          </p>
                         </td>
                         <td className="px-4 py-3">
                           <p className="text-foreground">
@@ -481,6 +525,17 @@ export function ChildrenView() {
                         </p>
                       </div>
                     </div>
+                    <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
+                      <span className="font-mono">
+                        {child.paymentCode ?? "No code"}
+                      </span>
+                      <span>
+                        {child.billingCycle === "monthly"
+                          ? "Monthly"
+                          : "Termly"}
+                        {child.nextDueDate ? ` · due ${child.nextDueDate}` : ""}
+                      </span>
+                    </div>
                     <div className="mt-3 flex items-center gap-2">
                       {unpaid ? (
                         <Button
@@ -542,8 +597,30 @@ export function ChildrenView() {
           key={childModal.child?.id ?? "new"}
           child={childModal.child}
           routes={routeOptions}
+          parents={parentOptions}
+          nextCode={nextPaymentCode(records)}
           onClose={() => setChildModal({ open: false, child: null })}
           onSave={handleSaveChild}
+        />
+      ) : null}
+      {importOpen && operator ? (
+        <CsvImportModal
+          operatorId={operator.id}
+          routes={routeOptions}
+          parents={parentOptions}
+          existingChildren={records}
+          onClose={() => setImportOpen(false)}
+          onImported={async (message) => {
+            const supabase = createClient();
+            const [childList, parentList] = await Promise.all([
+              getChildren(supabase, operator.id),
+              getParents(supabase, operator.id),
+            ]);
+            setRecords(childList);
+            setParentOptions(parentList);
+            setImportOpen(false);
+            setNotice(message);
+          }}
         />
       ) : null}
       {paymentChild ? (

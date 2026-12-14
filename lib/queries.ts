@@ -152,6 +152,9 @@ function buildChildRecords(records: OperatorRecords): ChildRecord[] {
         routeId: child.route_id,
         pickupPoint: child.pickup_point,
         monthlyFeeKes: child.monthly_fee_kes,
+        paymentCode: child.payment_code,
+        billingCycle: child.billing_cycle,
+        nextDueDate: child.next_due_date,
         active: child.active,
         createdAt: child.created_at,
         updatedAt: child.updated_at,
@@ -175,6 +178,30 @@ export async function getChildren(
 ): Promise<ChildRecord[]> {
   const records = await fetchOperatorRecords(supabase, operatorId);
   return buildChildRecords(records);
+}
+
+export function nextPaymentCode(
+  existing: Array<{ paymentCode: string | null }>,
+  offset = 0,
+): string {
+  const highest = existing.reduce((max, child) => {
+    const match = child.paymentCode?.match(/^CH-(\d+)$/);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return `CH-${String(highest + 1 + offset).padStart(3, "0")}`;
+}
+
+export async function getParents(
+  supabase: TypedSupabaseClient,
+  operatorId: string,
+): Promise<ParentRow[]> {
+  const { data, error } = await supabase
+    .from("parents")
+    .select("*")
+    .eq("operator_id", operatorId)
+    .order("full_name", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
 }
 
 export async function getRoutes(

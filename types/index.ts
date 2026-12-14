@@ -48,6 +48,9 @@ export interface Child {
   routeId: string | null;
   pickupPoint: string | null;
   monthlyFeeKes: number;
+  paymentCode: string | null;
+  billingCycle: "monthly" | "termly";
+  nextDueDate: string | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;

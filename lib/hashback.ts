@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SmsKind } from "@/types";
 import type { Database, SmsLogRow } from "@/types/database";
+import { normalizeKenyanPhone } from "@/lib/phone";
 
 export type HashbackMode = "sandbox" | "live";
 
@@ -77,22 +78,6 @@ export function getHashbackConfig(): HashbackConfig {
 function endpointUrl(endpoint: string, path: string): string {
   const base = endpoint.endsWith("/") ? endpoint : `${endpoint}/`;
   return new URL(path, base).toString();
-}
-
-export function normalizeKenyanPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  const normalized = digits.startsWith("254")
-    ? digits
-    : digits.startsWith("0")
-      ? `254${digits.slice(1)}`
-      : digits.length === 9
-        ? `254${digits}`
-        : digits;
-
-  if (!/^254(7|1)\d{8}$/.test(normalized)) {
-    throw new Error(`Invalid Kenyan phone number: ${phone}`);
-  }
-  return normalized;
 }
 
 export async function getHashbackBalance(): Promise<HashbackBalance> {

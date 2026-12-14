@@ -5,8 +5,10 @@ import {
   Building2,
   Bus,
   MessageSquareText,
+  Pencil,
   Plus,
   Save,
+  Trash2,
   X,
 } from "lucide-react";
 import type { OperatorRow, RouteRow } from "@/types/database";
@@ -241,6 +243,28 @@ function ProfileCard({
   );
 }
 
+interface RouteFormState {
+  id: string | null;
+  name: string;
+  stops: string;
+  vanRegistration: string;
+  driverName: string;
+  driverPhone: string;
+  matronName: string;
+  matronPhone: string;
+}
+
+const emptyRouteForm: RouteFormState = {
+  id: null,
+  name: "",
+  stops: "",
+  vanRegistration: "",
+  driverName: "",
+  driverPhone: "",
+  matronName: "",
+  matronPhone: "",
+};
+
 function RoutesCard({
   operator,
   routes,
@@ -252,13 +276,32 @@ function RoutesCard({
   error: string | null;
   onAdded: (message: string) => Promise<void>;
 }) {
-  const [form, setForm] = useState({
-    name: "",
-    stops: "",
-    vanRegistration: "",
-  });
+  const [form, setForm] = useState<RouteFormState>(emptyRouteForm);
   const [saving, setSaving] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+
+  function updateForm<K extends keyof RouteFormState>(
+    key: K,
+    value: RouteFormState[K],
+  ) {
+    setForm((previous) => ({ ...previous, [key]: value }));
+  }
+
+  function startEdit(route: RouteRow) {
+    setForm({
+      id: route.id,
+      name: route.name,
+      stops: route.stops.join(", "),
+      vanRegistration: route.van_registration ?? "",
+      driverName: route.driver_name ?? "",
+      driverPhone: route.driver_phone ?? "",
+      matronName: route.matron_name ?? "",
+      matronPhone: route.matron_phone ?? "",
+    });
+    setConfirmingId(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -266,25 +309,65 @@ function RoutesCard({
     setFormError(null);
     try {
       const supabase = createClient();
-      const stops = form.stops
-        .split(",")
-        .map((stop) => stop.trim())
-        .filter(Boolean);
-      const { error: insertError } = await supabase.from("routes").insert({
-        operator_id: operator.id,
+      const payload = {
         name: form.name.trim(),
-        stops,
+        stops: form.stops
+          .split(",")
+          .map((stop) => stop.trim())
+          .filter(Boolean),
         van_registration: form.vanRegistration.trim() || null,
-      });
-      if (insertError) throw new Error(insertError.message);
-      setForm({ name: "", stops: "", vanRegistration: "" });
-      await onAdded("Route added.");
+        driver_name: form.driverName.trim() || null,
+        driver_phone: form.driverPhone.trim() || null,
+        matron_name: form.matronName.trim() || null,
+        matron_phone: form.matronPhone.trim() || null,
+      };
+      if (form.id) {
+        const { error: updateError } = await supabase
+          .from("routes")
+          .update(payload)
+          .eq("id", form.id);
+        if (updateError) throw new Error(updateError.message);
+      } else {
+        const { error: insertError } = await supabase
+          .from("routes")
+          .insert({ operator_id: operator.id, ...payload });
+        if (insertError) throw new Error(insertError.message);
+      }
+      const wasEditing = form.id !== null;
+      setForm(emptyRouteForm);
+      await onAdded(wasEditing ? "Route updated." : "Route added.");
     } catch (cause) {
       setFormError(
-        cause instanceof Error ? cause.message : "Could not add the route.",
+        cause instanceof Error ? cause.message : "Could not save the route.",
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleRemove(route: RouteRow) {
+    if (confirmingId !== route.id) {
+      setConfirmingId(route.id);
+      return;
+    }
+    setRemovingId(route.id);
+    setFormError(null);
+    try {
+      const supabase = createClient();
+      const { error: deleteError } = await supabase
+        .from("routes")
+        .delete()
+        .eq("id", route.id);
+      if (deleteError) throw new Error(deleteError.message);
+      setConfirmingId(null);
+      if (form.id === route.id) setForm(emptyRouteForm);
+      await onAdded("Route removed.");
+    } catch (cause) {
+      setFormError(
+        cause instanceof Error ? cause.message : "Could not remove the route.",
+      );
+    } finally {
+      setRemovingId(null);
     }
   }
 
@@ -304,23 +387,56 @@ function RoutesCard({
         {routes.length > 0 ? (
           <ul className="divide-y divide-line">
             {routes.map((route) => (
-              <li
-                key={route.id}
-                className="flex items-start justify-between gap-3 py-2.5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {route.name}
-                  </p>
-                  <p className="truncate text-xs text-muted">
-                    {route.stops.length > 0
-                      ? route.stops.join(" · ")
-                      : "No stops listed"}
-                  </p>
+              <li key={route.id} className="py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {route.name}
+                    </p>
+                    <p className="truncate text-xs text-muted">
+                      {route.stops.length > 0
+                        ? route.stops.join(" · ")
+                        : "No stops listed"}
+                    </p>
+                    {route.driver_name || route.matron_name ? (
+                      <p className="truncate text-xs text-muted">
+                        {route.driver_name
+                          ? `Driver ${route.driver_name}`
+                          : ""}
+                        {route.driver_name && route.matron_name ? " · " : ""}
+                        {route.matron_name
+                          ? `Matron ${route.matron_name}`
+                          : ""}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Badge tone="neutral">
+                    {route.van_registration ?? "No van"}
+                  </Badge>
                 </div>
-                <Badge tone="neutral">
-                  {route.van_registration ?? "No van"}
-                </Badge>
+                <div className="mt-2 flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => startEdit(route)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={confirmingId === route.id ? "danger" : "ghost"}
+                    onClick={() => void handleRemove(route)}
+                    disabled={removingId === route.id}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {removingId === route.id
+                      ? "Removing..."
+                      : confirmingId === route.id
+                        ? "Confirm remove"
+                        : "Remove"}
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
@@ -334,21 +450,28 @@ function RoutesCard({
           onSubmit={handleSubmit}
           className="space-y-3 rounded-md border border-line bg-background/40 p-3"
         >
-          <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
-            Add a route
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
+              {form.id ? "Edit route / van" : "Add a route / van"}
+            </h3>
+            {form.id ? (
+              <button
+                type="button"
+                onClick={() => setForm(emptyRouteForm)}
+                className="flex h-8 items-center gap-1 rounded-md px-2 text-xs text-muted hover:bg-background hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+                Cancel
+              </button>
+            ) : null}
+          </div>
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="Route name" htmlFor="route-name">
               <Input
                 id="route-name"
                 value={form.name}
-                onChange={(event) =>
-                  setForm((previous) => ({
-                    ...previous,
-                    name: event.target.value,
-                  }))
-                }
-                placeholder="e.g. Westlands - Parklands"
+                onChange={(event) => updateForm("name", event.target.value)}
+                placeholder="e.g. Ruiru - Kamakis"
                 required
               />
             </Field>
@@ -357,12 +480,51 @@ function RoutesCard({
                 id="route-van"
                 value={form.vanRegistration}
                 onChange={(event) =>
-                  setForm((previous) => ({
-                    ...previous,
-                    vanRegistration: event.target.value,
-                  }))
+                  updateForm("vanRegistration", event.target.value)
                 }
-                placeholder="e.g. KDA 482P"
+                placeholder="e.g. KDG 412M"
+              />
+            </Field>
+            <Field label="Driver name" htmlFor="route-driver">
+              <Input
+                id="route-driver"
+                value={form.driverName}
+                onChange={(event) =>
+                  updateForm("driverName", event.target.value)
+                }
+                placeholder="e.g. Samuel Kariuki"
+              />
+            </Field>
+            <Field label="Driver phone" htmlFor="route-driver-phone">
+              <Input
+                id="route-driver-phone"
+                type="tel"
+                value={form.driverPhone}
+                onChange={(event) =>
+                  updateForm("driverPhone", event.target.value)
+                }
+                placeholder="+254 7XX XXX XXX"
+              />
+            </Field>
+            <Field label="Matron name" htmlFor="route-matron">
+              <Input
+                id="route-matron"
+                value={form.matronName}
+                onChange={(event) =>
+                  updateForm("matronName", event.target.value)
+                }
+                placeholder="e.g. Mary Njoki"
+              />
+            </Field>
+            <Field label="Matron phone" htmlFor="route-matron-phone">
+              <Input
+                id="route-matron-phone"
+                type="tel"
+                value={form.matronPhone}
+                onChange={(event) =>
+                  updateForm("matronPhone", event.target.value)
+                }
+                placeholder="+254 7XX XXX XXX"
               />
             </Field>
           </div>
@@ -374,19 +536,18 @@ function RoutesCard({
             <Input
               id="route-stops"
               value={form.stops}
-              onChange={(event) =>
-                setForm((previous) => ({
-                  ...previous,
-                  stops: event.target.value,
-                }))
-              }
-              placeholder="Westlands, Parklands, Highridge"
+              onChange={(event) => updateForm("stops", event.target.value)}
+              placeholder="Ruiru, Kamakis, Thika Road"
             />
           </Field>
           <div className="flex justify-end">
             <Button type="submit" disabled={saving}>
               <Plus className="h-4 w-4" />
-              {saving ? "Adding..." : "Add route"}
+              {saving
+                ? "Saving..."
+                : form.id
+                  ? "Save route"
+                  : "Add route"}
             </Button>
           </div>
         </form>

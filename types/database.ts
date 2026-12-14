@@ -11,6 +11,8 @@ type InsertOf<Row, Optional extends keyof Row> = Omit<Row, Optional> &
 
 export type PaymentMethodKind = "paybill" | "till";
 
+export type BillingCycle = "monthly" | "termly";
+
 export type PaybillAccountRule = "child_code" | "parent_phone";
 
 export type PaymentStatus =
@@ -58,6 +60,10 @@ export type RouteRow = {
   name: string;
   stops: string[];
   van_registration: string | null;
+  driver_name: string | null;
+  driver_phone: string | null;
+  matron_name: string | null;
+  matron_phone: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -83,6 +89,9 @@ export type ChildRow = {
   grade: string | null;
   pickup_point: string | null;
   monthly_fee_kes: number;
+  payment_code: string | null;
+  billing_cycle: BillingCycle;
+  next_due_date: string | null;
   active: boolean;
   created_at: string;
   updated_at: string;
@@ -166,7 +175,15 @@ export interface Database {
         Row: RouteRow;
         Insert: InsertOf<
           RouteRow,
-          "id" | "stops" | "van_registration" | "created_at" | "updated_at"
+          | "id"
+          | "stops"
+          | "van_registration"
+          | "driver_name"
+          | "driver_phone"
+          | "matron_name"
+          | "matron_phone"
+          | "created_at"
+          | "updated_at"
         >;
         Update: Partial<RouteRow>;
         Relationships: [];
@@ -189,6 +206,9 @@ export interface Database {
           | "grade"
           | "pickup_point"
           | "monthly_fee_kes"
+          | "payment_code"
+          | "billing_cycle"
+          | "next_due_date"
           | "active"
           | "created_at"
           | "updated_at"

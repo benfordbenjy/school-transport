@@ -54,6 +54,10 @@ create table if not exists public.routes (
   name text not null,
   stops text[] not null default '{}',
   van_registration text,
+  driver_name text,
+  driver_phone text,
+  matron_name text,
+  matron_phone text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, operator_id)
@@ -85,6 +89,10 @@ create table if not exists public.children (
   grade text,
   pickup_point text,
   monthly_fee_kes numeric(12, 2) not null default 0 check (monthly_fee_kes >= 0),
+  payment_code text,
+  billing_cycle text not null default 'monthly'
+    check (billing_cycle in ('monthly', 'termly')),
+  next_due_date date,
   active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -96,6 +104,20 @@ create table if not exists public.children (
 create index if not exists children_operator_idx on public.children (operator_id);
 create index if not exists children_parent_idx on public.children (parent_id);
 create index if not exists children_route_idx on public.children (route_id);
+create unique index if not exists children_operator_payment_code_idx
+  on public.children (operator_id, payment_code)
+  where payment_code is not null;
+
+alter table public.routes
+  add column if not exists driver_name text,
+  add column if not exists driver_phone text,
+  add column if not exists matron_name text,
+  add column if not exists matron_phone text;
+
+alter table public.children
+  add column if not exists payment_code text,
+  add column if not exists billing_cycle text not null default 'monthly',
+  add column if not exists next_due_date date;
 
 create table if not exists public.payments (
   id uuid primary key default gen_random_uuid(),
