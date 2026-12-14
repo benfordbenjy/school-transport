@@ -417,8 +417,16 @@ export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => void handleRegisterCallbacks()}
-              disabled={!operatorId || registering || !darajaMethod}
+              onClick={() => {
+                if (!darajaMethod) {
+                  setError(
+                    "Add Daraja consumer key and secret to an active payment method first (Connect M-Pesa or Edit).",
+                  );
+                  return;
+                }
+                void handleRegisterCallbacks();
+              }}
+              disabled={!operatorId || registering}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               {registering
@@ -435,6 +443,14 @@ export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
             </Button>
           </div>
         </div>
+
+        {operatorId && !darajaMethod ? (
+          <p className="text-[11px] leading-5 text-muted">
+            Registering callback URLs needs an active payment method with a
+            Daraja consumer key and secret. Add them with Connect M-Pesa or by
+            editing a method.
+          </p>
+        ) : null}
 
         {registerResult ? (
           <div
