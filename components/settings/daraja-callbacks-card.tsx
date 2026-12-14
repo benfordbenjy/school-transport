@@ -7,8 +7,8 @@ import { SectionCard } from "@/components/ui/section-card";
 
 const endpoints = [
   { label: "STK Push", path: "/api/mpesa/stk-push" },
-  { label: "STK Callback", path: "/api/mpesa/callback" },
-  { label: "C2B Confirmation", path: "/api/mpesa/c2b-confirmation" },
+  { label: "STK Callback", path: "/api/safaricom/stk-callback" },
+  { label: "C2B Confirmation", path: "/api/safaricom/c2b-confirmation" },
 ];
 
 export function DarajaCallbacksCard({

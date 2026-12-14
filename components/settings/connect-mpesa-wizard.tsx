@@ -105,10 +105,10 @@ export function ConnectMpesaWizard({
   }
 
   const callbackUrls = [
-    { label: "STK callback", url: `${appOrigin}/api/mpesa/callback` },
+    { label: "STK callback", url: `${appOrigin}/api/safaricom/stk-callback` },
     {
       label: "C2B confirmation",
-      url: `${appOrigin}/api/mpesa/c2b-confirmation`,
+      url: `${appOrigin}/api/safaricom/c2b-confirmation`,
     },
   ];
 

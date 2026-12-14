@@ -96,7 +96,7 @@ export async function POST(request: Request) {
 
   const origin = new URL(request.url).origin;
   const key = `?key=${encodeURIComponent(callbackSecret)}`;
-  const confirmationUrl = `${origin}/api/mpesa/c2b-confirmation${key}`;
+  const confirmationUrl = `${origin}/api/safaricom/c2b-confirmation${key}`;
   const validationUrl = confirmationUrl;
   const shortcode =
     method.kind === "paybill"
@@ -149,40 +149,27 @@ export async function POST(request: Request) {
     }
 
     const accessToken = tokenPayload.access_token.trim();
-    const registerPaths = [
-      "/mpesa/c2b/v2/registerurl",
-      "/mpesa/c2b/v1/registerurl",
-    ];
-
-    let endpoint = registerPaths[0];
-    let registerStatus = 0;
-    let registerOk = false;
-    let registerPayload: Record<string, unknown> | null = null;
-
-    for (const path of registerPaths) {
-      endpoint = path;
-      const registerResponse = await fetch(`${base}${path}`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          ShortCode: shortcode,
-          ResponseType: "Completed",
-          ConfirmationURL: confirmationUrl,
-          ValidationURL: validationUrl,
-        }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(15000),
-      });
-      registerStatus = registerResponse.status;
-      registerOk = registerResponse.ok;
-      registerPayload = (await registerResponse
-        .json()
-        .catch(() => null)) as Record<string, unknown> | null;
-      if (registerOk) break;
-    }
+    const endpoint = "/mpesa/c2b/v2/registerurl";
+    const registerResponse = await fetch(`${base}${endpoint}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        ShortCode: shortcode,
+        ResponseType: "Completed",
+        ConfirmationURL: confirmationUrl,
+        ValidationURL: validationUrl,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    const registerStatus = registerResponse.status;
+    const registerOk = registerResponse.ok;
+    const registerPayload = (await registerResponse
+      .json()
+      .catch(() => null)) as Record<string, unknown> | null;
 
     const result: RegisterCallbacksResult = {
       ok: registerOk,
