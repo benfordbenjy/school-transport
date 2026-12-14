@@ -101,6 +101,17 @@ export async function POST(
   context: { params: Promise<{ routeId: string }> },
 ) {
   const { routeId } = await context.params;
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      routeId,
+    );
+  if (!isUuid) {
+    return NextResponse.json(
+      { status: "not_found" } satisfies PickupResponse,
+      { status: 404 },
+    );
+  }
+
   const body = (await request.json().catch(() => ({}))) as PickupRequestBody;
   const action = body.action ?? "roster";
 
