@@ -23,6 +23,10 @@ function maskSecret(url: string): string {
   return url.replace(/key=[^&]+/, "key=***");
 }
 
+function cleanCredential(value: string): string {
+  return value.replace(/\s+/g, "").replace(/^["']|["']$/g, "");
+}
+
 export async function POST(request: Request) {
   const supabase = await createClient();
   const {
@@ -109,7 +113,7 @@ export async function POST(request: Request) {
   const environment =
     process.env.MPESA_ENVIRONMENT === "production" ? "production" : "sandbox";
   const credentials = Buffer.from(
-    `${method.daraja_consumer_key.trim()}:${method.daraja_consumer_secret.trim()}`,
+    `${cleanCredential(method.daraja_consumer_key)}:${cleanCredential(method.daraja_consumer_secret)}`,
   ).toString("base64");
 
   try {
