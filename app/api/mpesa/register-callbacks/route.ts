@@ -6,6 +6,13 @@ interface RegisterBody {
   paymentMethodId?: string;
 }
 
+interface DarajaTokenResponse {
+  access_token?: string;
+  errorMessage?: string;
+  error_description?: string;
+  error?: string;
+}
+
 function darajaBaseUrl(): string {
   return process.env.MPESA_ENVIRONMENT === "production"
     ? "https://api.safaricom.co.ke"
@@ -99,8 +106,10 @@ export async function POST(request: Request) {
   }
 
   const base = darajaBaseUrl();
+  const environment =
+    process.env.MPESA_ENVIRONMENT === "production" ? "production" : "sandbox";
   const credentials = Buffer.from(
-    `${method.daraja_consumer_key}:${method.daraja_consumer_secret}`,
+    `${method.daraja_consumer_key.trim()}:${method.daraja_consumer_secret.trim()}`,
   ).toString("base64");
 
   try {
@@ -112,16 +121,24 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(15000),
       },
     );
-    const tokenPayload = (await tokenResponse.json().catch(() => null)) as {
-      access_token?: string;
-      errorMessage?: string;
-    } | null;
+    const tokenText = await tokenResponse.text();
+    let tokenPayload: DarajaTokenResponse | null = null;
+    try {
+      tokenPayload = JSON.parse(tokenText) as DarajaTokenResponse;
+    } catch {
+      tokenPayload = null;
+    }
     if (!tokenResponse.ok || !tokenPayload?.access_token) {
+      const detail =
+        tokenPayload?.errorMessage ??
+        tokenPayload?.error_description ??
+        tokenPayload?.error ??
+        (tokenText ? tokenText.slice(0, 180) : "");
       return NextResponse.json(
         {
-          error:
-            tokenPayload?.errorMessage ??
-            `Daraja token request failed (${tokenResponse.status}).`,
+          error: `Daraja token request failed (${tokenResponse.status}) in ${environment} mode.${
+            detail ? ` Safaricom said: ${detail}` : ""
+          } Check that the consumer key/secret belong to the same environment (${environment}) and were copied exactly.`,
         },
         { status: 502 },
       );
