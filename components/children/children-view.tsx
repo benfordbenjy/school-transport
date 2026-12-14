@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, Search, Send, Upload, Wallet } from "lucide-react";
+import {
+  Pencil,
+  Plus,
+  ReceiptText,
+  Search,
+  Send,
+  Upload,
+  Wallet,
+} from "lucide-react";
 import type { ChildRecord, PaymentStatus } from "@/types";
 import type { ParentRow, RouteRow } from "@/types/database";
 import { formatKes } from "@/lib/format";
@@ -21,6 +29,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
 import { ChildModal } from "./child-modal";
 import { CsvImportModal } from "./csv-import-modal";
+import { MpesaStatementModal } from "./mpesa-statement-modal";
 import { PaymentModal, type PaymentFormValues } from "./payment-modal";
 
 type StatusFilter = "all" | "overdue" | "partial" | "cleared";
@@ -49,6 +58,7 @@ export function ChildrenView() {
   const [routeOptions, setRouteOptions] = useState<RouteRow[]>([]);
   const [parentOptions, setParentOptions] = useState<ParentRow[]>([]);
   const [importOpen, setImportOpen] = useState(false);
+  const [statementOpen, setStatementOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -259,6 +269,14 @@ export function ChildrenView() {
         description="Registered children, their parents and fee status."
         actions={
           <>
+            <Button
+              variant="secondary"
+              onClick={() => setStatementOpen(true)}
+              disabled={!operator}
+            >
+              <ReceiptText className="h-4 w-4" />
+              Import statement
+            </Button>
             <Button
               variant="secondary"
               onClick={() => setImportOpen(true)}
@@ -634,6 +652,20 @@ export function ChildrenView() {
             setRecords(childList);
             setParentOptions(parentList);
             setImportOpen(false);
+            setNotice(message);
+          }}
+        />
+      ) : null}
+      {statementOpen && operator ? (
+        <MpesaStatementModal
+          operatorId={operator.id}
+          parents={parentOptions}
+          existingChildren={records}
+          onClose={() => setStatementOpen(false)}
+          onImported={async (message) => {
+            const supabase = createClient();
+            setRecords(await getChildren(supabase, operator.id));
+            setStatementOpen(false);
             setNotice(message);
           }}
         />

@@ -795,7 +795,7 @@ export function SettingsView({
             await reloadRoutes();
           }}
         />
-        <PaymentMethodsCard />
+        <PaymentMethodsCard appOrigin={appOrigin} />
       </div>
 
       <DarajaCallbacksCard

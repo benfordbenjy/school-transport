@@ -20,6 +20,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SectionCard } from "@/components/ui/section-card";
+import {
+  ConnectMpesaWizard,
+  type ConnectMpesaResult,
+} from "./connect-mpesa-wizard";
 
 interface MethodFormState {
   id: string | null;
@@ -80,8 +84,9 @@ function smsInstructions(form: MethodFormState): string {
   return `M-Pesa: Buy Goods Till ${form.tillNumber || "XXXXXX"} (${form.storeShortcode || "Store"}).`;
 }
 
-export function PaymentMethodsCard() {
+export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
   const [operatorId, setOperatorId] = useState<string | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const [methods, setMethods] = useState<PaymentMethodRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -140,6 +145,56 @@ export function PaymentMethodsCard() {
     value: MethodFormState[K],
   ) {
     setForm((previous) => ({ ...previous, [key]: value }));
+  }
+
+  const darajaStatus: "connected" | "pending" | "not_connected" =
+    methods.length === 0
+      ? "not_connected"
+      : methods.some(
+            (method) =>
+              method.is_active &&
+              method.daraja_consumer_key &&
+              method.daraja_consumer_secret &&
+              method.daraja_passkey,
+          )
+        ? "connected"
+        : "pending";
+
+  async function handleWizardSave(result: ConnectMpesaResult) {
+    if (!operatorId) {
+      throw new Error(
+        "Sign in with Supabase configured to save payment methods.",
+      );
+    }
+    const supabase = createClient();
+    const { data, error: insertError } = await supabase
+      .from("payment_methods")
+      .insert({
+        operator_id: operatorId,
+        kind: result.kind,
+        paybill_number:
+          result.kind === "paybill" ? result.paybillNumber : null,
+        paybill_account_rule:
+          result.kind === "paybill" ? result.accountRule : null,
+        till_number: result.kind === "till" ? result.tillNumber : null,
+        store_shortcode:
+          result.kind === "till" ? result.storeShortcode : null,
+        daraja_consumer_key: result.darajaConsumerKey || null,
+        daraja_consumer_secret: result.darajaConsumerSecret || null,
+        daraja_passkey: result.darajaPasskey || null,
+        is_active: true,
+        is_default: methods.length === 0,
+      })
+      .select("*")
+      .single();
+    if (insertError) throw new Error(insertError.message);
+    setMethods((previous) => [...previous, data]);
+    setWizardOpen(false);
+    setNotice(
+      result.darajaConsumerKey
+        ? "M-Pesa connected. Daraja credentials saved."
+        : "M-Pesa saved. Daraja setup is pending - finish it anytime.",
+    );
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -287,6 +342,35 @@ export function PaymentMethodsCard() {
       icon={CreditCard}
     >
       <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Badge
+              tone={
+                darajaStatus === "connected"
+                  ? "paid"
+                  : darajaStatus === "pending"
+                    ? "due"
+                    : "neutral"
+              }
+            >
+              {darajaStatus === "connected"
+                ? "Connected"
+                : darajaStatus === "pending"
+                  ? "Pending Daraja"
+                  : "Not connected"}
+            </Badge>
+            <span className="text-xs text-muted">Daraja API status</span>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => setWizardOpen(true)}
+            disabled={!operatorId}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Connect M-Pesa
+          </Button>
+        </div>
+
         {error ? (
           <div className="flex items-start justify-between gap-3 rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-xs text-overdue">
             <span>{error}</span>
@@ -569,6 +653,14 @@ export function PaymentMethodsCard() {
             </Button>
           </div>
         </form>
+
+        {wizardOpen ? (
+          <ConnectMpesaWizard
+            appOrigin={appOrigin}
+            onClose={() => setWizardOpen(false)}
+            onSave={handleWizardSave}
+          />
+        ) : null}
       </div>
     </SectionCard>
   );
