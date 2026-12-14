@@ -64,15 +64,15 @@ interface HashbackBalanceResponse {
 const DEFAULT_ENDPOINT = "https://api.hashback.co.ke/";
 
 export function getHashbackConfig(): HashbackConfig {
-  const apiKey = process.env.HASHBACK_API_KEY;
-  if (!apiKey) {
-    throw new Error("HASHBACK_API_KEY is not set.");
+  const mode: HashbackMode =
+    process.env.HASHBACK_MODE === "live" ? "live" : "sandbox";
+  const apiKey = process.env.HASHBACK_API_KEY?.trim() ?? "";
+  if (mode === "live" && !apiKey) {
+    throw new Error("HASHBACK_API_KEY is required when HASHBACK_MODE=live.");
   }
   const endpoint =
     process.env.HASHBACK_SMS_ENDPOINT?.trim() || DEFAULT_ENDPOINT;
   const senderId = process.env.HASHBACK_SENDER_ID?.trim() || null;
-  const mode: HashbackMode =
-    process.env.HASHBACK_MODE === "live" ? "live" : "sandbox";
   return { apiKey, endpoint, senderId, mode };
 }
 
@@ -83,6 +83,9 @@ function endpointUrl(endpoint: string, path: string): string {
 
 export async function getHashbackBalance(): Promise<HashbackBalance> {
   const config = getHashbackConfig();
+  if (!config.apiKey) {
+    throw new Error("HASHBACK_API_KEY is not set.");
+  }
   const response = await fetch(endpointUrl(config.endpoint, "sms/balance"), {
     headers: { Authorization: `Bearer ${config.apiKey}` },
     cache: "no-store",

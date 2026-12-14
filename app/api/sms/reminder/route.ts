@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { sendHashbackSms } from "@/lib/hashback";
 import { currentPeriod } from "@/lib/queries";
-import { formatKes } from "@/lib/format";
+import {
+  ON_DEMAND_REMINDER_TEMPLATE,
+  buildPaymentInstructions,
+  childPaymentCode,
+  renderReminderTemplate,
+} from "@/lib/reminder-templates";
 
 interface ReminderBody {
   childId?: string;
@@ -78,18 +83,18 @@ export async function POST(request: Request) {
     .limit(1)
     .maybeSingle();
 
-  const childCode = `${child.full_name.split(" ")[0]?.toUpperCase() ?? "CHILD"}-${child.id.slice(0, 2).toUpperCase()}`;
-  const instruction = method
-    ? method.kind === "paybill"
-      ? `Pay via Paybill ${method.paybill_number ?? ""}, acct ${
-          method.paybill_account_rule === "parent_phone"
-            ? parent.phone.replace(/\D/g, "")
-            : childCode
-        }.`
-      : `Pay via Buy Goods Till ${method.till_number ?? ""}.`
-    : "Contact us for payment details.";
-
-  const message = `Habari ${parent.full_name.split(" ")[0]}, ${child.full_name}'s transport balance is ${formatKes(balanceKes)}. ${instruction} Asante, ${operator.business_name}.`;
+  const message = renderReminderTemplate(ON_DEMAND_REMINDER_TEMPLATE, {
+    parentName: parent.full_name,
+    childName: child.full_name,
+    amountDueKes: balanceKes,
+    dueDate: child.next_due_date,
+    paymentInstructions: buildPaymentInstructions(
+      method,
+      childPaymentCode(child),
+      parent.phone,
+    ),
+    shuttleName: operator.business_name,
+  });
 
   try {
     const result = await sendHashbackSms(supabase, {

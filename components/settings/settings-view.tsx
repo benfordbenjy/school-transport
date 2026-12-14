@@ -23,6 +23,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
 import { DarajaCallbacksCard } from "./daraja-callbacks-card";
 import { PaymentMethodsCard } from "./payment-methods-card";
+import { ReminderRulesCard } from "./reminder-rules-card";
 
 function Toggle({
   label,
@@ -771,6 +772,8 @@ export function SettingsView({
       />
 
       <HashbackCard operator={operator} onSaved={setNotice} />
+
+      <ReminderRulesCard operatorId={operator.id} />
     </div>
   );
 }

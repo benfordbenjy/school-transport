@@ -13,6 +13,12 @@ export type PaymentMethodKind = "paybill" | "till";
 
 export type BillingCycle = "monthly" | "termly";
 
+export type ReminderTrigger =
+  | "five_days_before"
+  | "on_due_date"
+  | "three_days_overdue"
+  | "seven_days_overdue";
+
 export type PaybillAccountRule = "child_code" | "parent_phone";
 
 export type PaymentStatus =
@@ -111,6 +117,16 @@ export type PaymentRow = {
   due_date: string;
   paid_at: string | null;
   notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ReminderRuleRow = {
+  id: string;
+  operator_id: string;
+  trigger_type: ReminderTrigger;
+  enabled: boolean;
+  template: string;
   created_at: string;
   updated_at: string;
 }
@@ -247,6 +263,15 @@ export interface Database {
           | "created_at"
         >;
         Update: Partial<SmsLogRow>;
+        Relationships: [];
+      };
+      reminder_rules: {
+        Row: ReminderRuleRow;
+        Insert: InsertOf<
+          ReminderRuleRow,
+          "id" | "enabled" | "template" | "created_at" | "updated_at"
+        >;
+        Update: Partial<ReminderRuleRow>;
         Relationships: [];
       };
     };

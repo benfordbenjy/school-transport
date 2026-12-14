@@ -168,6 +168,21 @@ create table if not exists public.sms_logs (
 create index if not exists sms_logs_operator_idx
   on public.sms_logs (operator_id, created_at desc);
 
+create table if not exists public.reminder_rules (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references public.operators (id) on delete cascade,
+  trigger_type text not null
+    check (trigger_type in ('five_days_before', 'on_due_date', 'three_days_overdue', 'seven_days_overdue')),
+  enabled boolean not null default true,
+  template text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (operator_id, trigger_type)
+);
+
+create index if not exists reminder_rules_operator_idx
+  on public.reminder_rules (operator_id);
+
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
@@ -208,6 +223,11 @@ create trigger payments_set_updated_at
 before update on public.payments
 for each row execute function public.set_updated_at();
 
+drop trigger if exists reminder_rules_set_updated_at on public.reminder_rules;
+create trigger reminder_rules_set_updated_at
+before update on public.reminder_rules
+for each row execute function public.set_updated_at();
+
 create or replace function public.handle_new_operator()
 returns trigger
 language plpgsql
@@ -242,6 +262,7 @@ alter table public.parents enable row level security;
 alter table public.children enable row level security;
 alter table public.payments enable row level security;
 alter table public.sms_logs enable row level security;
+alter table public.reminder_rules enable row level security;
 
 drop policy if exists operators_select_own on public.operators;
 create policy operators_select_own on public.operators
@@ -385,6 +406,27 @@ create policy sms_logs_delete_own on public.sms_logs
 for delete to authenticated
 using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
 
+drop policy if exists reminder_rules_select_own on public.reminder_rules;
+create policy reminder_rules_select_own on public.reminder_rules
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists reminder_rules_insert_own on public.reminder_rules;
+create policy reminder_rules_insert_own on public.reminder_rules
+for insert to authenticated
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists reminder_rules_update_own on public.reminder_rules;
+create policy reminder_rules_update_own on public.reminder_rules
+for update to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())))
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists reminder_rules_delete_own on public.reminder_rules;
+create policy reminder_rules_delete_own on public.reminder_rules
+for delete to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
 grant usage on schema public to authenticated;
 
 revoke all on
@@ -394,7 +436,8 @@ revoke all on
   public.parents,
   public.children,
   public.payments,
-  public.sms_logs
+  public.sms_logs,
+  public.reminder_rules
 from anon;
 
 grant select, insert, update, delete on
@@ -404,5 +447,6 @@ grant select, insert, update, delete on
   public.parents,
   public.children,
   public.payments,
-  public.sms_logs
+  public.sms_logs,
+  public.reminder_rules
 to authenticated;

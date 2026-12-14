@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   Clock,
   MessageSquareText,
+  Play,
   ReceiptText,
   Send,
   TriangleAlert,
@@ -14,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { getSmsLogs } from "@/lib/queries";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { SmsStatusBadge } from "@/components/ui/sms-status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
@@ -21,11 +23,18 @@ import { useOperator } from "@/components/providers/operator-provider";
 type LogFilter = "all" | "reminders" | "receipts" | "failed";
 
 const filters: Array<{ value: LogFilter; label: string }> = [
-  { value: "all", label: "All activity" },
-  { value: "reminders", label: "Reminders" },
-  { value: "receipts", label: "Receipts" },
+  { value: "all", label: "All" },
+  { value: "reminders", label: "Overdue Reminders" },
+  { value: "receipts", label: "Payment Receipts" },
   { value: "failed", label: "Failed" },
 ];
+
+interface ReminderRunSummary {
+  scanned: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+}
 
 function matchesFilter(
   log: SmsLogWithRecipient,
@@ -97,6 +106,9 @@ export function SmsLogsView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<LogFilter>("all");
+  const [running, setRunning] = useState(false);
+  const [runMessage, setRunMessage] = useState<string | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!operator) return;
@@ -127,6 +139,38 @@ export function SmsLogsView() {
     };
   }, [operator]);
 
+  async function handleRunReminders() {
+    setRunning(true);
+    setRunError(null);
+    setRunMessage(null);
+    try {
+      const response = await fetch("/api/sms/run-reminders", {
+        method: "POST",
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | (ReminderRunSummary & { error?: string })
+        | null;
+      if (!response.ok || !payload) {
+        throw new Error(
+          payload?.error ?? `Run failed (${response.status}).`,
+        );
+      }
+      setRunMessage(
+        `Scanned ${payload.scanned} children: ${payload.sent} sent, ${payload.skipped} skipped, ${payload.failed} failed.`,
+      );
+      if (operator) {
+        const list = await getSmsLogs(createClient(), operator.id);
+        setLogs(list);
+      }
+    } catch (cause) {
+      setRunError(
+        cause instanceof Error ? cause.message : "Could not run reminders.",
+      );
+    } finally {
+      setRunning(false);
+    }
+  }
+
   const counts = {
     queued: logs.filter((log) => log.status === "queued").length,
     delivered: logs.filter((log) => log.status === "delivered").length,
@@ -144,8 +188,30 @@ export function SmsLogsView() {
       <PageHeader
         title="SMS Logs"
         description="Every HashBack reminder and receipt, queued or delivered."
-        actions={<Badge tone="neutral">HashBack SMS</Badge>}
+        actions={
+          <>
+            <Badge tone="neutral">HashBack SMS</Badge>
+            <Button
+              onClick={() => void handleRunReminders()}
+              disabled={running || !operator}
+            >
+              <Play className="h-4 w-4" />
+              {running ? "Running..." : "Run reminders now"}
+            </Button>
+          </>
+        }
       />
+
+      {runMessage ? (
+        <p className="rounded-md border border-paid/20 bg-paid/5 px-3 py-2 text-sm text-paid">
+          {runMessage}
+        </p>
+      ) : null}
+      {runError ? (
+        <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
+          {runError}
+        </p>
+      ) : null}
 
       {error ? (
         <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
