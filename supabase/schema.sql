@@ -104,9 +104,6 @@ create table if not exists public.children (
 create index if not exists children_operator_idx on public.children (operator_id);
 create index if not exists children_parent_idx on public.children (parent_id);
 create index if not exists children_route_idx on public.children (route_id);
-create unique index if not exists children_operator_payment_code_idx
-  on public.children (operator_id, payment_code)
-  where payment_code is not null;
 
 alter table public.routes
   add column if not exists driver_name text,
@@ -118,6 +115,10 @@ alter table public.children
   add column if not exists payment_code text,
   add column if not exists billing_cycle text not null default 'monthly',
   add column if not exists next_due_date date;
+
+create unique index if not exists children_operator_payment_code_idx
+  on public.children (operator_id, payment_code)
+  where payment_code is not null;
 
 create table if not exists public.payments (
   id uuid primary key default gen_random_uuid(),
