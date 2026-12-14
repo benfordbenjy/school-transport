@@ -25,12 +25,16 @@ export function currentPeriod(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function lastPeriods(count: number): string[] {
-  const now = new Date();
-  return Array.from({ length: count }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - index, 1);
-    return currentPeriod(date);
-  });
+function shiftPeriod(period: string, months: number): string {
+  const [year, month] = period.split("-").map(Number);
+  const date = new Date(year, month - 1 + months, 1);
+  return currentPeriod(date);
+}
+
+function periodsEndingAt(period: string, count: number): string[] {
+  return Array.from({ length: count }, (_, index) =>
+    shiftPeriod(period, -index),
+  );
 }
 
 export async function getCurrentOperator(
@@ -239,42 +243,82 @@ export function buildFollowUps(children: ChildRecord[]): FollowUp[] {
     }));
 }
 
+export interface MonthlyCollection {
+  period: string;
+  collectedKes: number;
+  paymentCount: number;
+}
+
 export interface DashboardData {
   children: ChildRecord[];
   monthly: PeriodTotals;
   termly: PeriodTotals;
+  history: MonthlyCollection[];
 }
 
 export async function getDashboardData(
   supabase: TypedSupabaseClient,
   operatorId: string,
+  period?: string,
 ): Promise<DashboardData> {
   const records = await fetchOperatorRecords(supabase, operatorId);
   const children = buildChildRecords(records);
+  const selected = period ?? currentPeriod();
+  const isCurrent = selected === currentPeriod();
   const expectedKes = records.children.reduce(
     (sum, child) => sum + child.monthly_fee_kes,
     0,
   );
-  const monthPeriod = currentPeriod();
-  const termPeriods = lastPeriods(3);
-  const monthlyPaid = records.payments
-    .filter((payment) => payment.period === monthPeriod)
-    .reduce((sum, payment) => sum + payment.paid_kes, 0);
-  const termlyPaid = records.payments
-    .filter((payment) => termPeriods.includes(payment.period))
-    .reduce((sum, payment) => sum + payment.paid_kes, 0);
-  const overdueKes = children
-    .filter((child) => child.paymentStatus === "overdue")
-    .reduce((sum, child) => sum + child.balanceKes, 0);
+  const collectedFor = (periods: string[]) =>
+    records.payments
+      .filter((payment) => periods.includes(payment.period))
+      .reduce((sum, payment) => sum + payment.paid_kes, 0);
+
+  const monthlyCollected = collectedFor([selected]);
+  const termlyCollected = collectedFor(periodsEndingAt(selected, 3));
+  const overdueKes = isCurrent
+    ? children
+        .filter((child) => child.paymentStatus === "overdue")
+        .reduce((sum, child) => sum + child.balanceKes, 0)
+    : Math.max(0, expectedKes - monthlyCollected);
+
+  const historyMap = new Map<
+    string,
+    { collectedKes: number; paymentCount: number }
+  >();
+  for (const payment of records.payments) {
+    const entry = historyMap.get(payment.period) ?? {
+      collectedKes: 0,
+      paymentCount: 0,
+    };
+    entry.collectedKes += payment.paid_kes;
+    entry.paymentCount += 1;
+    historyMap.set(payment.period, entry);
+  }
+  const history: MonthlyCollection[] = periodsEndingAt(
+    currentPeriod(),
+    12,
+  ).map((historyPeriod) => ({
+    period: historyPeriod,
+    ...(historyMap.get(historyPeriod) ?? {
+      collectedKes: 0,
+      paymentCount: 0,
+    }),
+  }));
 
   return {
     children,
-    monthly: { expectedKes, collectedKes: monthlyPaid, overdueKes },
-    termly: {
-      expectedKes: expectedKes * 3,
-      collectedKes: termlyPaid,
+    monthly: {
+      expectedKes,
+      collectedKes: monthlyCollected,
       overdueKes,
     },
+    termly: {
+      expectedKes: expectedKes * 3,
+      collectedKes: termlyCollected,
+      overdueKes,
+    },
+    history,
   };
 }
 

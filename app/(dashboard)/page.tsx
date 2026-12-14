@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
-  CalendarDays,
   CircleDollarSign,
   Clock,
   MessageSquareText,
@@ -13,15 +12,19 @@ import {
 } from "lucide-react";
 import { FollowUpList } from "@/components/dashboard/follow-up-list";
 import { KpiCard } from "@/components/dashboard/kpi-card";
+import { MonthPicker } from "@/components/dashboard/month-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
 import { createClient } from "@/lib/supabase/client";
 import { onPaymentsChanged } from "@/lib/events";
+import { formatKes, formatPeriodLabel } from "@/lib/format";
 import {
   buildFollowUps,
+  currentPeriod,
   getDashboardData,
   type DashboardData,
 } from "@/lib/queries";
+import { cn } from "@/lib/utils";
 import type { PeriodTotals } from "@/types";
 
 const emptyTotals: PeriodTotals = {
@@ -29,12 +32,6 @@ const emptyTotals: PeriodTotals = {
   collectedKes: 0,
   overdueKes: 0,
 };
-
-const monthLabel = new Intl.DateTimeFormat("en-KE", {
-  month: "long",
-  year: "numeric",
-  timeZone: "Africa/Nairobi",
-}).format(new Date());
 
 export default function HomePage() {
   const {
@@ -45,6 +42,8 @@ export default function HomePage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [selectedPeriod, setSelectedPeriod] = useState<string | null>(null);
+  const activePeriod = selectedPeriod ?? currentPeriod();
 
   useEffect(() => {
     const bump = () => setVersion((current) => current + 1);
@@ -64,7 +63,11 @@ export default function HomePage() {
     async function load() {
       try {
         const supabase = createClient();
-        const dashboard = await getDashboardData(supabase, operatorId);
+        const dashboard = await getDashboardData(
+          supabase,
+          operatorId,
+          activePeriod,
+        );
         if (!cancelled) {
           setData(dashboard);
           setError(null);
@@ -84,17 +87,18 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [operator, version]);
+  }, [operator, version, activePeriod]);
 
   const firstName = operator?.owner_name?.split(" ")[0] || "Operator";
   const monthly = data?.monthly ?? emptyTotals;
   const termly = data?.termly ?? emptyTotals;
+  const isCurrentMonth = activePeriod === currentPeriod();
   const monthlyExpected =
-    operator && operator.expected_monthly_kes > 0
+    isCurrentMonth && operator && operator.expected_monthly_kes > 0
       ? operator.expected_monthly_kes
       : monthly.expectedKes;
   const termlyExpected =
-    operator && operator.expected_termly_kes > 0
+    isCurrentMonth && operator && operator.expected_termly_kes > 0
       ? operator.expected_termly_kes
       : termly.expectedKes;
   const childCount = data?.children.length ?? 0;
@@ -109,10 +113,7 @@ export default function HomePage() {
         title={`Habari, ${firstName}`}
         description="Here's where things stand across your routes today."
         actions={
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-muted">
-            <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-            {monthLabel}
-          </span>
+          <MonthPicker value={activePeriod} onChange={setSelectedPeriod} />
         }
       />
 
@@ -160,18 +161,24 @@ export default function HomePage() {
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-foreground">
-                This month
+                {isCurrentMonth ? "This month" : "Selected month"}
               </h2>
-              <span className="text-xs text-muted">{monthLabel}</span>
+              <span className="text-xs text-muted">
+                {formatPeriodLabel(activePeriod)}
+              </span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <KpiCard
                 label="Expected"
                 amountKes={monthlyExpected}
                 hint={
-                  operator && operator.expected_monthly_kes > 0
+                  isCurrentMonth &&
+                  operator &&
+                  operator.expected_monthly_kes > 0
                     ? "Target set in Settings"
-                    : `${childCount} children`
+                    : isCurrentMonth
+                      ? `${childCount} children`
+                      : "Estimated from current fees"
                 }
                 icon={Wallet}
                 tone="neutral"
@@ -198,16 +205,22 @@ export default function HomePage() {
               <h2 className="text-sm font-semibold text-foreground">
                 This term
               </h2>
-              <span className="text-xs text-muted">3 months</span>
+              <span className="text-xs text-muted">
+                Ends {formatPeriodLabel(activePeriod)}
+              </span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <KpiCard
                 label="Expected"
                 amountKes={termlyExpected}
                 hint={
-                  operator && operator.expected_termly_kes > 0
+                  isCurrentMonth &&
+                  operator &&
+                  operator.expected_termly_kes > 0
                     ? "Target set in Settings"
-                    : "Term fees for all children"
+                    : isCurrentMonth
+                      ? "Term fees for all children"
+                      : "Estimated from current fees"
                 }
                 icon={Wallet}
                 tone="neutral"
@@ -313,6 +326,51 @@ export default function HomePage() {
             >
               Manage SMS settings
             </Link>
+          </section>
+
+          <section className="rounded-lg border border-line bg-card p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-foreground">
+                Collection history
+              </h2>
+              <span className="text-xs text-muted">12 months</span>
+            </div>
+            {data ? (
+              <ul className="mt-2 divide-y divide-line">
+                {data.history.map((entry) => (
+                  <li key={entry.period}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPeriod(entry.period)}
+                      aria-pressed={entry.period === activePeriod}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2 py-2.5 text-left text-xs transition-colors",
+                        entry.period === activePeriod
+                          ? "font-medium text-paid"
+                          : "text-muted hover:text-foreground",
+                      )}
+                    >
+                      <span>{formatPeriodLabel(entry.period)}</span>
+                      <span className="flex items-center gap-2">
+                        {entry.paymentCount > 0 ? (
+                          <span className="text-[10px] text-muted">
+                            {entry.paymentCount}{" "}
+                            {entry.paymentCount === 1 ? "pmt" : "pmts"}
+                          </span>
+                        ) : null}
+                        <span className="tabular-nums">
+                          {formatKes(entry.collectedKes)}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 py-2 text-xs text-muted">
+                Loading history...
+              </p>
+            )}
           </section>
         </div>
       </div>

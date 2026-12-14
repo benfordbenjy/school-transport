@@ -24,3 +24,24 @@ export const paymentStatusLabels: Record<PaymentStatus, string> = {
   due_soon: "Due soon",
   pending: "Pending",
 };
+
+export const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+export function formatPeriodLabel(period: string): string {
+  const [year, month] = period.split("-").map(Number);
+  const name = MONTH_NAMES[month - 1];
+  return name ? `${name} ${year}` : period;
+}
