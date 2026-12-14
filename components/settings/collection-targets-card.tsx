@@ -64,8 +64,8 @@ export function CollectionTargetsCard({
             <Input
               id="target-monthly"
               type="number"
-              min={0}
-              step={100}
+              min={1}
+              step={1}
               value={monthly}
               onChange={(event) => setMonthly(event.target.value)}
             />
@@ -78,8 +78,8 @@ export function CollectionTargetsCard({
             <Input
               id="target-termly"
               type="number"
-              min={0}
-              step={100}
+              min={1}
+              step={1}
               value={termly}
               onChange={(event) => setTermly(event.target.value)}
             />

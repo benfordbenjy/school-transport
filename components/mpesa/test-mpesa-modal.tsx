@@ -155,7 +155,7 @@ export function TestMpesaModal({ onClose }: { onClose: () => void }) {
                 id="test-amount"
                 type="number"
                 min={1}
-                step={50}
+                step={1}
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
                 required

@@ -300,9 +300,9 @@ export function ChildModal({
             <Field label="Transport fee (KES)" htmlFor="child-fee">
               <Input
                 id="child-fee"
-                type="number"
-                min={0}
-                step={100}
+              type="number"
+              min={1}
+              step={1}
                 value={form.fee}
                 onChange={(event) => update("fee", event.target.value)}
                 required
