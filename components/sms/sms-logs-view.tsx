@@ -101,7 +101,11 @@ function SmsLogCard({ log }: { log: SmsLogWithRecipient }) {
 }
 
 export function SmsLogsView() {
-  const { operator } = useOperator();
+  const {
+    operator,
+    loading: operatorLoading,
+    error: operatorError,
+  } = useOperator();
   const [logs, setLogs] = useState<SmsLogWithRecipient[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -177,6 +181,7 @@ export function SmsLogsView() {
     failed: logs.filter((log) => log.status === "failed").length,
   };
 
+  const isLoading = operatorLoading || (operator ? loading : false);
   const filtered = logs.filter((log) => matchesFilter(log, filter));
   const queue = filtered.filter((log) => log.status === "queued");
   const history = filtered
@@ -210,6 +215,13 @@ export function SmsLogsView() {
       {runError ? (
         <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
           {runError}
+        </p>
+      ) : null}
+
+      {operatorError || (!operatorLoading && !operator) ? (
+        <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
+          {operatorError ??
+            "Could not load your operator profile. Refresh the page or sign in again."}
         </p>
       ) : null}
 
@@ -249,20 +261,20 @@ export function SmsLogsView() {
         </div>
       </div>
 
-      {loading ? (
+      {isLoading ? (
         <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
           Loading SMS activity...
         </p>
       ) : null}
 
-      {!loading && logs.length === 0 ? (
+      {!isLoading && logs.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line bg-card px-4 py-10 text-center text-xs text-muted">
           No SMS activity yet. Reminders you send from the Children page and
           receipts for recorded payments will appear here.
         </p>
       ) : null}
 
-      {!loading && logs.length > 0 ? (
+      {!isLoading && logs.length > 0 ? (
         <>
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             {filters.map((item) => (
@@ -272,7 +284,7 @@ export function SmsLogsView() {
                 onClick={() => setFilter(item.value)}
                 aria-pressed={filter === item.value}
                 className={cn(
-                  "h-10 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                  "h-12 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors md:h-10",
                   filter === item.value
                     ? "border-paid bg-paid text-white"
                     : "border-line bg-card text-muted hover:text-foreground",

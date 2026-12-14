@@ -36,7 +36,11 @@ const monthLabel = new Intl.DateTimeFormat("en-KE", {
 }).format(new Date());
 
 export default function HomePage() {
-  const { operator } = useOperator();
+  const {
+    operator,
+    loading: operatorLoading,
+    error: operatorError,
+  } = useOperator();
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,7 +102,12 @@ export default function HomePage() {
         </p>
       ) : null}
 
-      {!data && !error ? (
+      {operatorError || (!operatorLoading && !operator) ? (
+        <p className="rounded-lg border border-overdue/20 bg-overdue/5 px-4 py-4 text-sm text-overdue">
+          {operatorError ??
+            "Could not load your operator profile. Refresh the page or sign in again."}
+        </p>
+      ) : !data && !error ? (
         <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
           Loading your workspace...
         </p>

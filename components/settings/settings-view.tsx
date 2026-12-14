@@ -441,7 +441,7 @@ function RoutesCard({
                     href={`/pickup/${route.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-xs font-medium text-foreground hover:bg-background md:h-9"
+                    className="inline-flex h-12 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-xs font-medium text-foreground hover:bg-background md:h-9"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     Pickup view

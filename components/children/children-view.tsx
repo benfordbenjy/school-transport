@@ -40,7 +40,11 @@ function matchesStatus(status: PaymentStatus, filter: StatusFilter): boolean {
 }
 
 export function ChildrenView() {
-  const { operator, loading: operatorLoading } = useOperator();
+  const {
+    operator,
+    loading: operatorLoading,
+    error: operatorError,
+  } = useOperator();
   const [records, setRecords] = useState<ChildRecord[]>([]);
   const [routeOptions, setRouteOptions] = useState<RouteRow[]>([]);
   const [parentOptions, setParentOptions] = useState<ParentRow[]>([]);
@@ -246,7 +250,7 @@ export function ChildrenView() {
     }
   }
 
-  const isLoading = loading || operatorLoading;
+  const isLoading = operatorLoading || (operator ? loading : false);
 
   return (
     <div className="space-y-5">
@@ -273,6 +277,13 @@ export function ChildrenView() {
           </>
         }
       />
+
+      {operatorError || (!operatorLoading && !operator) ? (
+        <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
+          {operatorError ??
+            "Could not load your operator profile. Refresh the page or sign in again."}
+        </p>
+      ) : null}
 
       {error ? (
         <div className="flex items-center justify-between gap-3 rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
@@ -355,7 +366,7 @@ export function ChildrenView() {
                     onClick={() => setStatusFilter(filter.value)}
                     aria-pressed={statusFilter === filter.value}
                     className={cn(
-                      "h-10 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                      "h-12 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors md:h-10",
                       statusFilter === filter.value
                         ? "border-paid bg-paid text-white"
                         : "border-line bg-card text-muted hover:text-foreground",
