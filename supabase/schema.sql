@@ -58,6 +58,7 @@ create table if not exists public.routes (
   driver_phone text,
   matron_name text,
   matron_phone text,
+  staff_pin_hash text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, operator_id)
@@ -109,7 +110,8 @@ alter table public.routes
   add column if not exists driver_name text,
   add column if not exists driver_phone text,
   add column if not exists matron_name text,
-  add column if not exists matron_phone text;
+  add column if not exists matron_phone text,
+  add column if not exists staff_pin_hash text;
 
 alter table public.children
   add column if not exists payment_code text,
@@ -182,6 +184,22 @@ create table if not exists public.reminder_rules (
 
 create index if not exists reminder_rules_operator_idx
   on public.reminder_rules (operator_id);
+
+create table if not exists public.pickup_events (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references public.operators (id) on delete cascade,
+  route_id uuid references public.routes (id) on delete set null,
+  child_id uuid not null references public.children (id) on delete cascade,
+  picked_up_on date not null
+    default (now() at time zone 'Africa/Nairobi')::date,
+  picked_up_at timestamptz not null default now(),
+  unique (child_id, picked_up_on)
+);
+
+create index if not exists pickup_events_operator_idx
+  on public.pickup_events (operator_id, picked_up_on desc);
+create index if not exists pickup_events_route_idx
+  on public.pickup_events (route_id, picked_up_on);
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -263,6 +281,7 @@ alter table public.children enable row level security;
 alter table public.payments enable row level security;
 alter table public.sms_logs enable row level security;
 alter table public.reminder_rules enable row level security;
+alter table public.pickup_events enable row level security;
 
 drop policy if exists operators_select_own on public.operators;
 create policy operators_select_own on public.operators
@@ -427,6 +446,27 @@ create policy reminder_rules_delete_own on public.reminder_rules
 for delete to authenticated
 using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
 
+drop policy if exists pickup_events_select_own on public.pickup_events;
+create policy pickup_events_select_own on public.pickup_events
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists pickup_events_insert_own on public.pickup_events;
+create policy pickup_events_insert_own on public.pickup_events
+for insert to authenticated
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists pickup_events_update_own on public.pickup_events;
+create policy pickup_events_update_own on public.pickup_events
+for update to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())))
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists pickup_events_delete_own on public.pickup_events;
+create policy pickup_events_delete_own on public.pickup_events
+for delete to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
 grant usage on schema public to authenticated;
 
 revoke all on
@@ -437,7 +477,8 @@ revoke all on
   public.children,
   public.payments,
   public.sms_logs,
-  public.reminder_rules
+  public.reminder_rules,
+  public.pickup_events
 from anon;
 
 grant select, insert, update, delete on
@@ -448,5 +489,6 @@ grant select, insert, update, delete on
   public.children,
   public.payments,
   public.sms_logs,
-  public.reminder_rules
+  public.reminder_rules,
+  public.pickup_events
 to authenticated;

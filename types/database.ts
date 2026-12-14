@@ -70,6 +70,7 @@ export type RouteRow = {
   driver_phone: string | null;
   matron_name: string | null;
   matron_phone: string | null;
+  staff_pin_hash: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -129,6 +130,15 @@ export type ReminderRuleRow = {
   template: string;
   created_at: string;
   updated_at: string;
+}
+
+export type PickupEventRow = {
+  id: string;
+  operator_id: string;
+  route_id: string | null;
+  child_id: string;
+  picked_up_on: string;
+  picked_up_at: string;
 }
 
 export type SmsLogRow = {
@@ -198,6 +208,7 @@ export interface Database {
           | "driver_phone"
           | "matron_name"
           | "matron_phone"
+          | "staff_pin_hash"
           | "created_at"
           | "updated_at"
         >;
@@ -272,6 +283,15 @@ export interface Database {
           "id" | "enabled" | "template" | "created_at" | "updated_at"
         >;
         Update: Partial<ReminderRuleRow>;
+        Relationships: [];
+      };
+      pickup_events: {
+        Row: PickupEventRow;
+        Insert: InsertOf<
+          PickupEventRow,
+          "id" | "picked_up_on" | "picked_up_at"
+        >;
+        Update: Partial<PickupEventRow>;
         Relationships: [];
       };
     };

@@ -4,6 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   Building2,
   Bus,
+  ExternalLink,
+  LockKeyhole,
   MessageSquareText,
   Pencil,
   Plus,
@@ -24,6 +26,7 @@ import { useOperator } from "@/components/providers/operator-provider";
 import { DarajaCallbacksCard } from "./daraja-callbacks-card";
 import { PaymentMethodsCard } from "./payment-methods-card";
 import { ReminderRulesCard } from "./reminder-rules-card";
+import { StaffPinModal } from "./staff-pin-modal";
 
 function Toggle({
   label,
@@ -283,6 +286,7 @@ function RoutesCard({
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [pinRoute, setPinRoute] = useState<RouteRow | null>(null);
 
   function updateForm<K extends keyof RouteFormState>(
     key: K,
@@ -416,7 +420,7 @@ function RoutesCard({
                     {route.van_registration ?? "No van"}
                   </Badge>
                 </div>
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="secondary"
@@ -425,6 +429,23 @@ function RoutesCard({
                     <Pencil className="h-3.5 w-3.5" />
                     Edit
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setPinRoute(route)}
+                  >
+                    <LockKeyhole className="h-3.5 w-3.5" />
+                    {route.staff_pin_hash ? "PIN set" : "Set PIN"}
+                  </Button>
+                  <a
+                    href={`/pickup/${route.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-md border border-line bg-card px-3 text-xs font-medium text-foreground hover:bg-background md:h-9"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Pickup view
+                  </a>
                   <Button
                     size="sm"
                     variant={confirmingId === route.id ? "danger" : "ghost"}
@@ -553,6 +574,17 @@ function RoutesCard({
             </Button>
           </div>
         </form>
+
+        {pinRoute ? (
+          <StaffPinModal
+            route={pinRoute}
+            onClose={() => setPinRoute(null)}
+            onSaved={async (message) => {
+              setPinRoute(null);
+              await onAdded(message);
+            }}
+          />
+        ) : null}
       </div>
     </SectionCard>
   );

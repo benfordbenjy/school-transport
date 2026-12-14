@@ -188,3 +188,41 @@ export interface HashbackSettings {
   overdueReminders: boolean;
   paymentReceipts: boolean;
 }
+
+export type PickupChildStatus = "CLEARED" | "PARTIAL" | "OVERDUE";
+
+export interface PickupChild {
+  id: string;
+  fullName: string;
+  schoolName: string;
+  grade: string | null;
+  status: PickupChildStatus;
+  pickedUp: boolean;
+}
+
+export type PickupAction = "roster" | "toggle" | "remind";
+
+export interface PickupRequestBody {
+  action: PickupAction;
+  pin?: string;
+  childId?: string;
+}
+
+export interface PickupReminderResult {
+  childName: string;
+  status: "sent" | "failed";
+  message?: string;
+}
+
+export type PickupResponse =
+  | { status: "locked"; routeName: string }
+  | { status: "not_found" }
+  | { status: "error"; message: string }
+  | {
+      status: "ready";
+      routeName: string;
+      vanRegistration: string | null;
+      children: PickupChild[];
+      pickedCount: number;
+      reminder?: PickupReminderResult;
+    };
