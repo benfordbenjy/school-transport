@@ -46,10 +46,15 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
-  useEffect(
-    () => onPaymentsChanged(() => setVersion((current) => current + 1)),
-    [],
-  );
+  useEffect(() => {
+    const bump = () => setVersion((current) => current + 1);
+    const unsubscribe = onPaymentsChanged(bump);
+    window.addEventListener("focus", bump);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("focus", bump);
+    };
+  }, []);
 
   useEffect(() => {
     if (!operator) return;
