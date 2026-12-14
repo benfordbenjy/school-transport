@@ -171,15 +171,24 @@ export async function POST(request: Request) {
       .json()
       .catch(() => null)) as Record<string, unknown> | null;
 
+    const alreadyRegistered =
+      String(registerPayload?.errorCode ?? "") === "500.003.1001" ||
+      String(registerPayload?.errorMessage ?? "")
+        .toLowerCase()
+        .includes("already registered");
+
     const result: RegisterCallbacksResult = {
-      ok: registerOk,
+      ok: registerOk || alreadyRegistered,
       environment,
       endpoint,
       shortcode,
       confirmationUrl: maskSecret(confirmationUrl),
       validationUrl: maskSecret(validationUrl),
       response: registerPayload,
-      error: registerOk ? null : `Daraja returned ${registerStatus}.`,
+      error:
+        registerOk || alreadyRegistered
+          ? null
+          : `Daraja returned ${registerStatus}.`,
     };
     return NextResponse.json(result);
   } catch (cause) {
