@@ -127,9 +127,13 @@ export async function POST(request: Request) {
     );
   }
 
-  const shortcode =
-    method.kind === "paybill" ? method.paybill_number : method.till_number;
-  if (!shortcode) {
+  const businessShortcode =
+    method.kind === "paybill"
+      ? method.paybill_number
+      : (method.store_shortcode ?? method.till_number);
+  const partyB =
+    method.kind === "paybill" ? businessShortcode : method.till_number;
+  if (!businessShortcode || !partyB) {
     return NextResponse.json(
       { error: "The payment method is missing a shortcode." },
       { status: 400 },
@@ -138,7 +142,7 @@ export async function POST(request: Request) {
 
   const timestamp = darajaTimestamp();
   const password = Buffer.from(
-    `${shortcode}${passkey}${timestamp}`,
+    `${businessShortcode}${passkey}${timestamp}`,
   ).toString("base64");
   const callbackUrl = `${new URL(request.url).origin}/api/safaricom/stk-callback?key=${encodeURIComponent(callbackSecret)}`;
   const accountReference = (
@@ -203,7 +207,7 @@ export async function POST(request: Request) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          BusinessShortCode: shortcode,
+          BusinessShortCode: businessShortcode,
           Password: password,
           Timestamp: timestamp,
           TransactionType:
@@ -212,7 +216,7 @@ export async function POST(request: Request) {
               : "CustomerBuyGoodsOnline",
           Amount: amountKes,
           PartyA: phone,
-          PartyB: shortcode,
+          PartyB: partyB,
           PhoneNumber: phone,
           CallBackURL: callbackUrl,
           AccountReference: accountReference,
@@ -233,7 +237,7 @@ export async function POST(request: Request) {
         `Daraja rejected the request (${stkResponse.status}).`;
       const message = `Daraja rejected ${
         method.kind === "paybill" ? "Paybill" : "Till"
-      } ${shortcode}: ${detail}`;
+      } ${businessShortcode}${method.kind === "till" ? ` (till ${partyB})` : ""}: ${detail}`;
       await supabase
         .from("payment_requests")
         .update({ status: "failed", result_desc: message })

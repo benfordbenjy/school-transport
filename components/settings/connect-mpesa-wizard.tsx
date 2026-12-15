@@ -226,7 +226,7 @@ export function ConnectMpesaWizard({
                 <Field
                   label="Store shortcode"
                   htmlFor="wizard-store"
-                  hint="Reference only - the till number is used for M-Pesa."
+                  hint="Head-office/store number used at Daraja Go Live."
                 >
                   <Input
                     id="wizard-store"

@@ -674,7 +674,7 @@ export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
                 <Field
                   label="Store shortcode"
                   htmlFor="method-store"
-                  hint="Reference only - the till number is used for M-Pesa."
+                  hint="Head-office/store number used at Daraja Go Live."
                 >
                   <Input
                     id="method-store"
