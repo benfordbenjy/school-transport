@@ -36,39 +36,33 @@ export async function recordPaymentAndNotify(
   supabase: SupabaseClient<Database>,
   input: RecordPaymentInput,
 ): Promise<RecordPaymentResult> {
-  const { data: child, error: childError } = await supabase
-    .from("children")
-    .select("*")
-    .eq("id", input.childId)
-    .single();
+  const [
+    { data: child, error: childError },
+    { data: parent, error: parentError },
+    { data: operator, error: operatorError },
+    { data: existingPayments, error: paymentsError },
+  ] = await Promise.all([
+    supabase.from("children").select("*").eq("id", input.childId).single(),
+    supabase.from("parents").select("*").eq("id", input.parentId).single(),
+    supabase.from("operators").select("*").eq("id", input.operatorId).single(),
+    supabase
+      .from("payments")
+      .select("period, paid_kes")
+      .eq("child_id", input.childId),
+  ]);
+
   if (childError || !child) {
     throw new Error(childError?.message ?? "Child not found.");
   }
-
-  const { data: parent, error: parentError } = await supabase
-    .from("parents")
-    .select("*")
-    .eq("id", input.parentId)
-    .single();
   if (parentError || !parent) {
     throw new Error(parentError?.message ?? "Parent contact not found.");
   }
-
-  const { data: operator, error: operatorError } = await supabase
-    .from("operators")
-    .select("*")
-    .eq("id", input.operatorId)
-    .single();
   if (operatorError || !operator) {
     throw new Error(operatorError?.message ?? "Operator not found.");
   }
+  if (paymentsError) throw new Error(paymentsError.message);
 
   const period = input.period ?? currentPeriod();
-  const { data: existingPayments, error: paymentsError } = await supabase
-    .from("payments")
-    .select("period, paid_kes")
-    .eq("child_id", child.id);
-  if (paymentsError) throw new Error(paymentsError.message);
 
   const ledgerAfter = computeLedger({
     feeKes: child.monthly_fee_kes,
@@ -151,25 +145,21 @@ export async function recordDistributedPayments(
     strategy?: "waterfall" | "even";
   },
 ): Promise<DistributedPaymentResult> {
-  const { data: parent } = await supabase
-    .from("parents")
-    .select("*")
-    .eq("id", input.parentId)
-    .single();
+  const [
+    { data: parent },
+    { data: operator },
+    { data: children, error: childrenError },
+  ] = await Promise.all([
+    supabase.from("parents").select("*").eq("id", input.parentId).single(),
+    supabase.from("operators").select("*").eq("id", input.operatorId).single(),
+    supabase
+      .from("children")
+      .select("*")
+      .eq("parent_id", input.parentId)
+      .eq("operator_id", input.operatorId),
+  ]);
   if (!parent) throw new Error("Parent contact not found.");
-
-  const { data: operator } = await supabase
-    .from("operators")
-    .select("*")
-    .eq("id", input.operatorId)
-    .single();
   if (!operator) throw new Error("Operator not found.");
-
-  const { data: children, error: childrenError } = await supabase
-    .from("children")
-    .select("*")
-    .eq("parent_id", input.parentId)
-    .eq("operator_id", input.operatorId);
   if (childrenError) throw new Error(childrenError.message);
   if (!children || children.length === 0) {
     throw new Error("This parent has no registered children.");

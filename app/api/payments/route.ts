@@ -34,20 +34,20 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: child, error: childError } = await supabase
-    .from("children")
-    .select("*")
-    .eq("id", body.childId)
-    .single();
+  const [
+    { data: child, error: childError },
+    { data: operator, error: operatorError },
+  ] = await Promise.all([
+    supabase.from("children").select("*").eq("id", body.childId).single(),
+    supabase
+      .from("operators")
+      .select("*")
+      .eq("auth_user_id", user.id)
+      .single(),
+  ]);
   if (childError || !child) {
     return NextResponse.json({ error: "Child not found." }, { status: 404 });
   }
-
-  const { data: operator, error: operatorError } = await supabase
-    .from("operators")
-    .select("*")
-    .eq("auth_user_id", user.id)
-    .single();
   if (operatorError || !operator) {
     return NextResponse.json(
       { error: "Operator profile not found." },
