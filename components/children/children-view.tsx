@@ -77,6 +77,7 @@ export function ChildrenView() {
   const [paymentChild, setPaymentChild] = useState<ChildRecord | null>(null);
   const [requestChild, setRequestChild] = useState<ChildRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ChildRecord | null>(null);
+  const [deleteParentToo, setDeleteParentToo] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [queued, setQueued] = useState<string[]>([]);
 
@@ -272,29 +273,41 @@ export function ChildrenView() {
   async function handleDelete() {
     if (!deleteTarget || !operator) return;
     const operatorId = operator.id;
+    const target = deleteTarget;
     setDeleting(true);
     setError(null);
     try {
       const supabase = createClient();
-      const { error: childError } = await supabase
-        .from("children")
-        .delete()
-        .eq("id", deleteTarget.id);
-      if (childError) throw new Error(childError.message);
+      let message = `${target.fullName} was deleted.`;
 
-      const siblings = records.filter(
-        (item) =>
-          item.parentId === deleteTarget.parentId &&
-          item.id !== deleteTarget.id,
-      );
-      let message = `${deleteTarget.fullName} was deleted.`;
-      if (siblings.length === 0) {
+      if (deleteParentToo) {
         const { error: parentError } = await supabase
           .from("parents")
           .delete()
-          .eq("id", deleteTarget.parentId);
+          .eq("id", target.parentId);
         if (parentError) throw new Error(parentError.message);
-        message = `${deleteTarget.fullName} and their parent contact were deleted.`;
+        message = `${target.parent.fullName} and all their children were deleted.`;
+      } else {
+        const { error: childError } = await supabase
+          .from("children")
+          .delete()
+          .eq("id", target.id);
+        if (childError) throw new Error(childError.message);
+
+        const { count, error: countError } = await supabase
+          .from("children")
+          .select("id", { count: "exact", head: true })
+          .eq("parent_id", target.parentId);
+        if (countError) throw new Error(countError.message);
+
+        if ((count ?? 0) === 0) {
+          const { error: parentError } = await supabase
+            .from("parents")
+            .delete()
+            .eq("id", target.parentId);
+          if (parentError) throw new Error(parentError.message);
+          message = `${target.fullName} and their parent contact were deleted.`;
+        }
       }
 
       const [childList, parentList] = await Promise.all([
@@ -304,6 +317,7 @@ export function ChildrenView() {
       setRecords(childList);
       setParentOptions(parentList);
       setDeleteTarget(null);
+      setDeleteParentToo(false);
       setNotice(message);
     } catch (cause) {
       setError(
@@ -315,6 +329,18 @@ export function ChildrenView() {
   }
 
   const isLoading = operatorLoading || (operator ? loading : false);
+  const deleteSiblingCount = deleteTarget
+    ? records.filter(
+        (item) =>
+          item.parentId === deleteTarget.parentId &&
+          item.id !== deleteTarget.id,
+      ).length
+    : 0;
+
+  function openDeleteDialog(child: ChildRecord) {
+    setDeleteTarget(child);
+    setDeleteParentToo(false);
+  }
 
   return (
     <div className="space-y-5">
@@ -577,7 +603,7 @@ export function ChildrenView() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => setDeleteTarget(child)}
+                              onClick={() => openDeleteDialog(child)}
                               aria-label={`Delete ${child.fullName}`}
                               className="text-overdue hover:bg-overdue/10 hover:text-overdue"
                             >
@@ -689,7 +715,7 @@ export function ChildrenView() {
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => setDeleteTarget(child)}
+                        onClick={() => openDeleteDialog(child)}
                         className="w-full text-overdue hover:bg-overdue/10 hover:text-overdue"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -724,7 +750,11 @@ export function ChildrenView() {
           key={childModal.child?.id ?? "new"}
           child={childModal.child}
           routes={routeOptions}
-          parents={parentOptions}
+          parents={parentOptions.filter(
+            (parent) =>
+              records.some((item) => item.parentId === parent.id) ||
+              parent.id === childModal.child?.parent.id,
+          )}
           nextCode={nextPaymentCode(records)}
           onClose={() => setChildModal({ open: false, child: null })}
           onSave={handleSaveChild}
@@ -792,14 +822,26 @@ export function ChildrenView() {
               <span className="font-medium">{deleteTarget.fullName}</span>?
             </p>
             <p className="text-xs leading-5 text-muted">
-              {records.filter(
-                (item) =>
-                  item.parentId === deleteTarget.parentId &&
-                  item.id !== deleteTarget.id,
-              ).length === 0
+              {deleteSiblingCount === 0
                 ? `Their parent contact ${deleteTarget.parent.fullName} has no other children, so it will be deleted too. All payments for this child will be removed.`
-                : `Their parent contact ${deleteTarget.parent.fullName} has other children and will be kept. All payments for this child will be removed.`}
+                : `Their parent contact ${deleteTarget.parent.fullName} has ${deleteSiblingCount} other child record(s). Only this child will be removed unless you choose otherwise.`}
             </p>
+            {deleteSiblingCount > 0 ? (
+              <label className="flex items-start gap-2 rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  checked={deleteParentToo}
+                  onChange={(event) =>
+                    setDeleteParentToo(event.target.checked)
+                  }
+                  className="mt-0.5 h-4 w-4 accent-overdue"
+                />
+                <span>
+                  Also delete the parent contact and its {deleteSiblingCount}{" "}
+                  other child record(s). Their payments will be removed too.
+                </span>
+              </label>
+            ) : null}
             <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
               <Button
                 variant="secondary"
