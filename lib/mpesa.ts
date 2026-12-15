@@ -1,5 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ChildRow, Database } from "@/types/database";
+import type {
+  ChildRow,
+  Database,
+  PaymentRequestStatus,
+} from "@/types/database";
 import { computeLedger } from "@/lib/billing";
 
 export interface C2bConfirmationPayload {
@@ -193,6 +197,50 @@ export async function allocateMpesaPayment(
       ? `No child or parent matched "${reference}".`
       : "No child or parent matched this payment.",
   );
+}
+
+export interface StkInitInput {
+  childId: string;
+  amountKes: number;
+}
+
+export interface StkInitResponse {
+  id: string;
+  status: PaymentRequestStatus;
+  amountKes: number;
+  phone: string;
+  checkoutRequestId: string | null;
+  customerMessage: string | null;
+}
+
+export interface DarajaStkResponse {
+  MerchantRequestID?: string;
+  CheckoutRequestID?: string;
+  ResponseCode?: string;
+  ResponseDescription?: string;
+  CustomerMessage?: string;
+  requestId?: string;
+  errorCode?: string;
+  errorMessage?: string;
+}
+
+export function darajaTimestamp(date = new Date()): string {
+  const shifted = new Date(date.getTime() + 3 * 3600_000);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${shifted.getUTCFullYear()}${pad(shifted.getUTCMonth() + 1)}${pad(
+    shifted.getUTCDate(),
+  )}${pad(shifted.getUTCHours())}${pad(shifted.getUTCMinutes())}${pad(
+    shifted.getUTCSeconds(),
+  )}`;
+}
+
+export function paymentRequestStatusFromResultCode(
+  resultCode: number,
+): PaymentRequestStatus {
+  if (resultCode === 0) return "success";
+  if (resultCode === 1032) return "cancelled";
+  if (resultCode === 1037) return "timeout";
+  return "failed";
 }
 
 export interface RegisterCallbacksResult {

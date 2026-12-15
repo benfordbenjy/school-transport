@@ -207,6 +207,31 @@ create index if not exists pickup_events_operator_idx
 create index if not exists pickup_events_route_idx
   on public.pickup_events (route_id, picked_up_on);
 
+create table if not exists public.payment_requests (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references public.operators (id) on delete cascade,
+  parent_id uuid references public.parents (id) on delete set null,
+  child_id uuid references public.children (id) on delete cascade,
+  method_id uuid references public.payment_methods (id) on delete set null,
+  checkout_request_id text unique,
+  merchant_request_id text,
+  amount_kes numeric(12, 2) not null check (amount_kes > 0),
+  phone text not null,
+  status text not null default 'pending'
+    check (status in ('pending', 'success', 'failed', 'cancelled', 'timeout')),
+  result_code integer,
+  result_desc text,
+  mpesa_receipt text,
+  payment_id uuid references public.payments (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists payment_requests_operator_idx
+  on public.payment_requests (operator_id, created_at desc);
+create index if not exists payment_requests_child_idx
+  on public.payment_requests (child_id);
+
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
@@ -252,6 +277,11 @@ create trigger reminder_rules_set_updated_at
 before update on public.reminder_rules
 for each row execute function public.set_updated_at();
 
+drop trigger if exists payment_requests_set_updated_at on public.payment_requests;
+create trigger payment_requests_set_updated_at
+before update on public.payment_requests
+for each row execute function public.set_updated_at();
+
 create or replace function public.handle_new_operator()
 returns trigger
 language plpgsql
@@ -288,6 +318,7 @@ alter table public.payments enable row level security;
 alter table public.sms_logs enable row level security;
 alter table public.reminder_rules enable row level security;
 alter table public.pickup_events enable row level security;
+alter table public.payment_requests enable row level security;
 
 drop policy if exists operators_select_own on public.operators;
 create policy operators_select_own on public.operators
@@ -473,6 +504,27 @@ create policy pickup_events_delete_own on public.pickup_events
 for delete to authenticated
 using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
 
+drop policy if exists payment_requests_select_own on public.payment_requests;
+create policy payment_requests_select_own on public.payment_requests
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists payment_requests_insert_own on public.payment_requests;
+create policy payment_requests_insert_own on public.payment_requests
+for insert to authenticated
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists payment_requests_update_own on public.payment_requests;
+create policy payment_requests_update_own on public.payment_requests
+for update to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())))
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists payment_requests_delete_own on public.payment_requests;
+create policy payment_requests_delete_own on public.payment_requests
+for delete to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
 grant usage on schema public to authenticated;
 
 revoke all on
@@ -484,7 +536,8 @@ revoke all on
   public.payments,
   public.sms_logs,
   public.reminder_rules,
-  public.pickup_events
+  public.pickup_events,
+  public.payment_requests
 from anon;
 
 grant select, insert, update, delete on
@@ -496,5 +549,6 @@ grant select, insert, update, delete on
   public.payments,
   public.sms_logs,
   public.reminder_rules,
-  public.pickup_events
+  public.pickup_events,
+  public.payment_requests
 to authenticated;

@@ -143,6 +143,32 @@ export type PickupEventRow = {
   picked_up_at: string;
 }
 
+export type PaymentRequestStatus =
+  | "pending"
+  | "success"
+  | "failed"
+  | "cancelled"
+  | "timeout";
+
+export type PaymentRequestRow = {
+  id: string;
+  operator_id: string;
+  parent_id: string | null;
+  child_id: string | null;
+  method_id: string | null;
+  checkout_request_id: string | null;
+  merchant_request_id: string | null;
+  amount_kes: number;
+  phone: string;
+  status: PaymentRequestStatus;
+  result_code: number | null;
+  result_desc: string | null;
+  mpesa_receipt: string | null;
+  payment_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type SmsLogRow = {
   id: string;
   operator_id: string;
@@ -296,6 +322,27 @@ export interface Database {
           "id" | "picked_up_on" | "picked_up_at"
         >;
         Update: Partial<PickupEventRow>;
+        Relationships: [];
+      };
+      payment_requests: {
+        Row: PaymentRequestRow;
+        Insert: InsertOf<
+          PaymentRequestRow,
+          | "id"
+          | "parent_id"
+          | "child_id"
+          | "method_id"
+          | "checkout_request_id"
+          | "merchant_request_id"
+          | "status"
+          | "result_code"
+          | "result_desc"
+          | "mpesa_receipt"
+          | "payment_id"
+          | "created_at"
+          | "updated_at"
+        >;
+        Update: Partial<PaymentRequestRow>;
         Relationships: [];
       };
     };

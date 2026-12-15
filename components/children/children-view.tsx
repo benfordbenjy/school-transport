@@ -7,6 +7,7 @@ import {
   ReceiptText,
   Search,
   Send,
+  Smartphone,
   Trash2,
   Upload,
   Wallet,
@@ -34,6 +35,7 @@ import { ChildModal } from "./child-modal";
 import { CsvImportModal } from "./csv-import-modal";
 import { MpesaStatementModal } from "./mpesa-statement-modal";
 import { PaymentModal, type PaymentFormValues } from "./payment-modal";
+import { RequestPaymentModal } from "./request-payment-modal";
 
 type StatusFilter = "all" | "overdue" | "partial" | "cleared";
 
@@ -73,6 +75,7 @@ export function ChildrenView() {
     child: ChildRecord | null;
   }>({ open: false, child: null });
   const [paymentChild, setPaymentChild] = useState<ChildRecord | null>(null);
+  const [requestChild, setRequestChild] = useState<ChildRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ChildRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [queued, setQueued] = useState<string[]>([]);
@@ -545,6 +548,16 @@ export function ChildrenView() {
                               <Button
                                 size="sm"
                                 variant="secondary"
+                                onClick={() => setRequestChild(child)}
+                              >
+                                <Smartphone className="h-3.5 w-3.5" />
+                                Request
+                              </Button>
+                            ) : null}
+                            {unpaid ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
                                 onClick={() => setPaymentChild(child)}
                               >
                                 <Wallet className="h-3.5 w-3.5" />
@@ -640,6 +653,17 @@ export function ChildrenView() {
                         >
                           <Send className="h-3.5 w-3.5" />
                           {isQueued ? "Queued" : "Remind"}
+                        </Button>
+                      ) : null}
+                      {unpaid ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="flex-1"
+                          onClick={() => setRequestChild(child)}
+                        >
+                          <Smartphone className="h-3.5 w-3.5" />
+                          Request
                         </Button>
                       ) : null}
                       {unpaid ? (
@@ -745,6 +769,13 @@ export function ChildrenView() {
           child={paymentChild}
           onClose={() => setPaymentChild(null)}
           onSave={handleSavePayment}
+        />
+      ) : null}
+      {requestChild ? (
+        <RequestPaymentModal
+          key={`request-${requestChild.id}`}
+          child={requestChild}
+          onClose={() => setRequestChild(null)}
         />
       ) : null}
       {deleteTarget ? (
