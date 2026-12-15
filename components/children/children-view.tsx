@@ -79,6 +79,8 @@ export function ChildrenView() {
   const [deleteTarget, setDeleteTarget] = useState<ChildRecord | null>(null);
   const [deleteParentToo, setDeleteParentToo] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
   const [queued, setQueued] = useState<string[]>([]);
 
   useEffect(() => {
@@ -256,6 +258,45 @@ export function ChildrenView() {
     notifyPaymentsChanged();
   }
 
+  async function handleCleanupParents() {
+    if (!operator) return;
+    const operatorId = operator.id;
+    const ids = orphanParents.map((parent) => parent.id);
+    if (ids.length === 0) {
+      setCleanupOpen(false);
+      return;
+    }
+    setCleaning(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const { error: deleteError } = await supabase
+        .from("parents")
+        .delete()
+        .in("id", ids);
+      if (deleteError) throw new Error(deleteError.message);
+
+      const [childList, parentList] = await Promise.all([
+        getChildren(supabase, operatorId),
+        getParents(supabase, operatorId),
+      ]);
+      setRecords(childList);
+      setParentOptions(parentList);
+      setCleanupOpen(false);
+      setNotice(
+        `${ids.length} unused parent contact${ids.length === 1 ? "" : "s"} removed.`,
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not clean up parent contacts.",
+      );
+    } finally {
+      setCleaning(false);
+    }
+  }
+
   async function handleReminder(child: ChildRecord) {
     try {
       await queueReminder(child.id);
@@ -336,6 +377,9 @@ export function ChildrenView() {
           item.id !== deleteTarget.id,
       ).length
     : 0;
+  const orphanParents = parentOptions.filter(
+    (parent) => !records.some((child) => child.parentId === parent.id),
+  );
 
   function openDeleteDialog(child: ChildRecord) {
     setDeleteTarget(child);
@@ -408,6 +452,22 @@ export function ChildrenView() {
           >
             &times;
           </button>
+        </div>
+      ) : null}
+
+      {!isLoading && orphanParents.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-due/20 bg-due/5 px-3 py-2 text-xs text-due">
+          <span>
+            {orphanParents.length} unused parent contact
+            {orphanParents.length === 1 ? "" : "s"} with no children.
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setCleanupOpen(true)}
+          >
+            Clean up
+          </Button>
         </div>
       ) : null}
 
@@ -809,6 +869,52 @@ export function ChildrenView() {
           onClose={() => setRequestChild(null)}
         />
       ) : null}
+      {cleanupOpen ? (
+        <Modal
+          open
+          onClose={() => setCleanupOpen(false)}
+          title="Clean up parent contacts"
+          description="This cannot be undone."
+        >
+          <div className="space-y-4">
+            <p className="text-sm leading-6 text-foreground">
+              Remove {orphanParents.length} parent contact
+              {orphanParents.length === 1 ? "" : "s"} that no longer have any
+              children?
+            </p>
+            <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-md border border-line text-xs">
+              {orphanParents.map((parent) => (
+                <li
+                  key={parent.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2"
+                >
+                  <span className="font-medium text-foreground">
+                    {parent.full_name}
+                  </span>
+                  <span className="text-muted">{parent.phone}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                onClick={() => setCleanupOpen(false)}
+                disabled={cleaning}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => void handleCleanupParents()}
+                disabled={cleaning}
+              >
+                {cleaning ? "Removing..." : "Remove contacts"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+
       {deleteTarget ? (
         <Modal
           open
