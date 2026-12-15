@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { getSmsLogs } from "@/lib/queries";
 import { useAutoDismiss } from "@/lib/use-auto-dismiss";
+import { useLiveVersion } from "@/lib/use-live-version";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -119,6 +120,8 @@ export function SmsLogsView() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
 
+  const liveVersion = useLiveVersion();
+
   useAutoDismiss(runMessage, () => setRunMessage(null));
 
   useEffect(() => {
@@ -148,7 +151,7 @@ export function SmsLogsView() {
     return () => {
       cancelled = true;
     };
-  }, [operator]);
+  }, [operator, liveVersion]);
 
   async function handleRunReminders() {
     setRunning(true);

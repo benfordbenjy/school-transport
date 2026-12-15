@@ -132,6 +132,8 @@ async function findByPhone(
     const ledger = computeLedger({
       feeKes: child.monthly_fee_kes,
       nextDueDate: child.next_due_date,
+      billingCycle: child.billing_cycle,
+      enrolledAt: child.created_at,
       payments: (payments ?? [])
         .filter((payment) => payment.child_id === child.id)
         .map((payment) => ({

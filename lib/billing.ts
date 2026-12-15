@@ -13,6 +13,8 @@ export interface LedgerPayment {
 export interface LedgerInput {
   feeKes: number;
   nextDueDate: string | null;
+  billingCycle?: "monthly" | "termly";
+  enrolledAt?: string | null;
   payments: LedgerPayment[];
   today?: Date;
 }
@@ -38,8 +40,8 @@ const paymentStatusByLedger: Record<
   UPCOMING: "pending",
 };
 
-function periodOf(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+function monthIndex(date: Date): number {
+  return date.getFullYear() * 12 + date.getMonth();
 }
 
 function daysUntil(dateIso: string, today: Date): number {
@@ -154,37 +156,33 @@ export function splitEvenly(
 export function computeLedger({
   feeKes,
   nextDueDate,
+  billingCycle = "monthly",
+  enrolledAt,
   payments,
   today = new Date(),
 }: LedgerInput): LedgerEntry {
-  const current = periodOf(today);
-  const paidByPeriod = new Map<string, number>();
-  for (const payment of payments) {
-    paidByPeriod.set(
-      payment.period,
-      (paidByPeriod.get(payment.period) ?? 0) + payment.paid_kes,
-    );
-  }
-
-  let credit = 0;
-  const priorPeriods = [...paidByPeriod.keys()]
-    .filter((period) => period < current)
-    .sort();
-  for (const period of priorPeriods) {
-    const available = (paidByPeriod.get(period) ?? 0) + credit;
-    credit = Math.max(0, available - feeKes);
-  }
-
-  const appliedKes = (paidByPeriod.get(current) ?? 0) + credit;
-  const balanceKes = Math.max(0, feeKes - appliedKes);
-  const creditKes = Math.max(0, appliedKes - feeKes);
+  const totalPaidKes = payments.reduce(
+    (sum, payment) => sum + payment.paid_kes,
+    0,
+  );
+  const cycleMonths = billingCycle === "termly" ? 3 : 1;
+  const elapsedMonths = enrolledAt
+    ? monthIndex(today) - monthIndex(new Date(enrolledAt)) + 1
+    : 1;
+  const cycles = Math.max(
+    1,
+    Math.ceil(Math.max(1, elapsedMonths) / cycleMonths),
+  );
+  const expectedKes = feeKes * cycles;
+  const balanceKes = Math.max(0, expectedKes - totalPaidKes);
+  const creditKes = Math.max(0, totalPaidKes - expectedKes);
 
   let status: LedgerStatus;
   if (feeKes === 0 || balanceKes === 0) {
     status = "CLEARED";
   } else if (nextDueDate && daysUntil(nextDueDate, today) < 0) {
     status = "OVERDUE";
-  } else if (appliedKes > 0) {
+  } else if (totalPaidKes > 0) {
     status = "PARTIAL";
   } else if (nextDueDate && daysUntil(nextDueDate, today) <= 5) {
     status = "DUE_SOON";
@@ -193,8 +191,8 @@ export function computeLedger({
   }
 
   return {
-    expectedKes: feeKes,
-    appliedKes,
+    expectedKes,
+    appliedKes: totalPaidKes,
     balanceKes,
     creditKes,
     status,

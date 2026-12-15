@@ -69,6 +69,8 @@ async function buildRoster(
     const ledger = computeLedger({
       feeKes: child.monthly_fee_kes,
       nextDueDate: child.next_due_date,
+      billingCycle: child.billing_cycle,
+      enrolledAt: child.created_at,
       payments: paymentsByChild.get(child.id) ?? [],
     });
     const status: PickupChild["status"] =
@@ -266,6 +268,8 @@ export async function POST(
       const ledger = computeLedger({
         feeKes: child.monthly_fee_kes,
         nextDueDate: child.next_due_date,
+        billingCycle: child.billing_cycle,
+        enrolledAt: child.created_at,
         payments: payments ?? [],
       });
 

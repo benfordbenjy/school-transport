@@ -3,6 +3,7 @@ import { BottomNav } from "@/components/layout/bottom-nav";
 import { MobileHeader } from "@/components/layout/mobile-header";
 import { Sidebar } from "@/components/layout/sidebar";
 import { OperatorProvider } from "@/components/providers/operator-provider";
+import { RealtimeWatcher } from "@/components/providers/realtime-watcher";
 
 export default function DashboardLayout({
   children,
@@ -11,6 +12,7 @@ export default function DashboardLayout({
 }) {
   return (
     <OperatorProvider>
+      <RealtimeWatcher />
       <div className="min-h-full flex-1">
         <Sidebar />
         <div className="flex min-h-full flex-col md:pl-64">

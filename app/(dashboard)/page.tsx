@@ -16,8 +16,8 @@ import { MonthPicker } from "@/components/dashboard/month-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
 import { createClient } from "@/lib/supabase/client";
-import { onPaymentsChanged } from "@/lib/events";
 import { formatKes, formatPeriodLabel } from "@/lib/format";
+import { useLiveVersion } from "@/lib/use-live-version";
 import {
   buildFollowUps,
   currentPeriod,
@@ -41,19 +41,9 @@ export default function HomePage() {
   } = useOperator();
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
+  const version = useLiveVersion();
   const [selectedPeriod, setSelectedPeriod] = useState<string | null>(null);
   const activePeriod = selectedPeriod ?? currentPeriod();
-
-  useEffect(() => {
-    const bump = () => setVersion((current) => current + 1);
-    const unsubscribe = onPaymentsChanged(bump);
-    window.addEventListener("focus", bump);
-    return () => {
-      unsubscribe();
-      window.removeEventListener("focus", bump);
-    };
-  }, []);
 
   useEffect(() => {
     if (!operator) return;

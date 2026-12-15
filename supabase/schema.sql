@@ -587,3 +587,27 @@ grant select, insert, update, delete on
 to authenticated;
 
 grant select, delete on public.mpesa_transactions to authenticated;
+
+do $$
+declare
+  target_table text;
+begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    return;
+  end if;
+  foreach target_table in array array['payments', 'sms_logs', 'payment_requests'] loop
+    if not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = target_table
+    ) then
+      execute format(
+        'alter publication supabase_realtime add table public.%I',
+        target_table
+      );
+    end if;
+  end loop;
+end
+$$;

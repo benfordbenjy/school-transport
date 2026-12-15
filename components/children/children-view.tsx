@@ -24,6 +24,7 @@ import { cn, initials } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { notifyPaymentsChanged } from "@/lib/events";
 import { useAutoDismiss } from "@/lib/use-auto-dismiss";
+import { useLiveVersion } from "@/lib/use-live-version";
 import {
   getChildren,
   getMpesaInbox,
@@ -98,6 +99,8 @@ export function ChildrenView() {
   const [cleaning, setCleaning] = useState(false);
   const [queued, setQueued] = useState<string[]>([]);
 
+  const liveVersion = useLiveVersion();
+
   useAutoDismiss(notice, () => setNotice(null));
 
   useEffect(() => {
@@ -139,7 +142,7 @@ export function ChildrenView() {
     return () => {
       cancelled = true;
     };
-  }, [operator]);
+  }, [operator, liveVersion]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
