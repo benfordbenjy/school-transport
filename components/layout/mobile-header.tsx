@@ -18,7 +18,7 @@ export function MobileHeader() {
         </p>
         <p className="text-[11px] text-muted">Operator workspace</p>
       </div>
-      <SignOutButton className="h-12 w-12 shrink-0" />
+      <SignOutButton className="h-12 shrink-0" />
     </header>
   );
 }

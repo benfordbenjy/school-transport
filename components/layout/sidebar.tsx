@@ -63,7 +63,7 @@ export function Sidebar() {
             </p>
             <p className="truncate text-xs text-muted">{phone}</p>
           </div>
-          <SignOutButton className="h-9 w-9" />
+          <SignOutButton className="h-9 shrink-0" />
         </div>
       </div>
     </aside>

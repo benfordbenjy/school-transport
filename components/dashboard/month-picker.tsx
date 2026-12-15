@@ -67,7 +67,7 @@ export function MonthPicker({
           <div
             role="dialog"
             aria-label="Choose month"
-            className="absolute right-0 z-50 mt-2 w-64 rounded-lg border border-line bg-card p-3 shadow-lg"
+            className="absolute left-0 z-50 mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-lg border border-line bg-card p-3 shadow-lg md:left-auto md:right-0"
           >
             <div className="flex items-center justify-between">
               <button

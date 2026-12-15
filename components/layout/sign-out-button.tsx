@@ -22,13 +22,13 @@ export function SignOutButton({ className }: { className?: string }) {
     <button
       type="button"
       onClick={() => void handleSignOut()}
-      aria-label="Sign out"
       className={cn(
-        "flex items-center justify-center rounded-md text-muted hover:bg-background hover:text-foreground",
+        "flex items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted hover:bg-background hover:text-foreground",
         className,
       )}
     >
       <LogOut className="h-4 w-4" aria-hidden="true" />
+      <span>Sign out</span>
     </button>
   );
 }
