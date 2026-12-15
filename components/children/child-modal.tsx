@@ -18,7 +18,7 @@ interface ChildFormState {
   routeId: string;
   pickupPoint: string;
   fee: string;
-  billingCycle: BillingCycle;
+  billingCycle: BillingCycle | "";
   nextDueDate: string;
   paymentCode: string;
 }
@@ -37,8 +37,8 @@ function initialState(
       grade: "",
       routeId: "",
       pickupPoint: "",
-      fee: "6500",
-      billingCycle: "monthly",
+      fee: "",
+      billingCycle: "",
       nextDueDate: "",
       paymentCode: nextCode,
     };
@@ -108,6 +108,16 @@ export function ChildModal({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const feeKes = Number(form.fee);
+    if (!form.billingCycle) {
+      setError("Select a billing cycle (Monthly or Termly) before saving.");
+      return;
+    }
+    if (!Number.isFinite(feeKes) || feeKes <= 0) {
+      setError("Enter the transport fee.");
+      return;
+    }
+    const billingCycle = form.billingCycle;
     setSaving(true);
     setError(null);
 
@@ -126,9 +136,9 @@ export function ChildModal({
         grade: form.grade.trim() || null,
         routeId: form.routeId || null,
         pickupPoint: form.pickupPoint.trim() || null,
-        monthlyFeeKes: Number(form.fee),
+        monthlyFeeKes: feeKes,
         paymentCode: form.paymentCode,
-        billingCycle: form.billingCycle,
+        billingCycle,
         nextDueDate: form.nextDueDate || null,
         active: child?.active ?? true,
         createdAt: child?.createdAt ?? now,
@@ -305,6 +315,7 @@ export function ChildModal({
               step={1}
                 value={form.fee}
                 onChange={(event) => update("fee", event.target.value)}
+                placeholder="e.g. 6500"
                 required
               />
             </Field>
@@ -313,9 +324,16 @@ export function ChildModal({
                 id="child-billing"
                 value={form.billingCycle}
                 onChange={(event) =>
-                  update("billingCycle", event.target.value as BillingCycle)
+                  update(
+                    "billingCycle",
+                    event.target.value as BillingCycle | "",
+                  )
                 }
+                required
               >
+                <option value="" disabled>
+                  Select billing cycle
+                </option>
                 <option value="monthly">Monthly</option>
                 <option value="termly">Termly</option>
               </Select>
