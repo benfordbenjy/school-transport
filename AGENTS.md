@@ -48,6 +48,7 @@ Palette:
 - Partial/Due Soon: warm amber `#D97706`
 - Overdue: brick red `#DC2626`
 - Use tabular numbers for KES amounts
+- Text inputs use the shared field components; textareas never show a resize handle (the shared `Textarea` uses `resize-none`)
 
 ### 6. Localhost ready and mandatory stop rule
 

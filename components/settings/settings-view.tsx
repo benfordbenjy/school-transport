@@ -53,7 +53,7 @@ function Toggle({
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className="-m-3 flex h-12 w-[68px] shrink-0 items-center justify-center p-3"
+        className="flex h-12 w-[68px] shrink-0 items-center justify-center p-3"
       >
         <span
           className={cn(
