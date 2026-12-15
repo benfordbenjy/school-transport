@@ -18,6 +18,7 @@ import { formatKes } from "@/lib/format";
 import { cn, initials } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { notifyPaymentsChanged } from "@/lib/events";
+import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import {
   getChildren,
   getParents,
@@ -82,6 +83,8 @@ export function ChildrenView() {
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [cleaning, setCleaning] = useState(false);
   const [queued, setQueued] = useState<string[]>([]);
+
+  useAutoDismiss(notice, () => setNotice(null));
 
   useEffect(() => {
     if (!operator) return;

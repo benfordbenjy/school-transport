@@ -15,6 +15,7 @@ import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { getSmsLogs } from "@/lib/queries";
+import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -117,6 +118,8 @@ export function SmsLogsView() {
   const [runError, setRunError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
+
+  useAutoDismiss(runMessage, () => setRunMessage(null));
 
   useEffect(() => {
     if (!operator) return;

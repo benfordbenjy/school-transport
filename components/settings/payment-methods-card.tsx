@@ -18,6 +18,7 @@ import type {
 } from "@/types/database";
 import type { RegisterCallbacksResult } from "@/lib/mpesa";
 import { createClient } from "@/lib/supabase/client";
+import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -98,6 +99,8 @@ export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState<MethodFormState>(emptyForm);
+
+  useAutoDismiss(notice, () => setNotice(null));
 
   useEffect(() => {
     let cancelled = false;

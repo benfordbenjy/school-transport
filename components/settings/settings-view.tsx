@@ -17,6 +17,7 @@ import type { OperatorRow, RouteRow } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import { getRoutes } from "@/lib/queries";
 import { cn, initials } from "@/lib/utils";
+import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -704,6 +705,8 @@ export function SettingsView({
   const { operator, loading, error: operatorError, refresh } = useOperator();
   const [notice, setNotice] = useState<string | null>(null);
   const [routes, setRoutes] = useState<RouteRow[]>([]);
+
+  useAutoDismiss(notice, () => setNotice(null));
   const [routesError, setRoutesError] = useState<string | null>(null);
 
   async function reloadRoutes() {

@@ -10,6 +10,7 @@ import {
 } from "@/lib/reminder-templates";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
 import { SectionCard } from "@/components/ui/section-card";
@@ -83,6 +84,8 @@ export function ReminderRulesCard({ operatorId }: { operatorId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useAutoDismiss(notice, () => setNotice(null));
 
   useEffect(() => {
     let cancelled = false;
