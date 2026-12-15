@@ -202,6 +202,7 @@ export async function allocateMpesaPayment(
 export interface StkInitInput {
   childId: string;
   amountKes: number;
+  methodId?: string;
 }
 
 export interface StkInitResponse {

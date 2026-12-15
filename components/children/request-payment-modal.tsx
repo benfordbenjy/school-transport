@@ -9,13 +9,17 @@ import {
   XCircle,
 } from "lucide-react";
 import type { ChildRecord } from "@/types";
-import type { PaymentRequestStatus } from "@/types/database";
+import type {
+  PaymentMethodRow,
+  PaymentRequestStatus,
+} from "@/types/database";
 import type { StkInitResponse } from "@/lib/mpesa";
 import { formatKes } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { notifyPaymentsChanged } from "@/lib/events";
+import { useOperator } from "@/components/providers/operator-provider";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 
 interface RequestState {
@@ -46,10 +50,55 @@ export function RequestPaymentModal({
   child: ChildRecord;
   onClose: () => void;
 }) {
+  const { operator } = useOperator();
   const [amount, setAmount] = useState(String(child.balanceKes));
+  const [methods, setMethods] = useState<PaymentMethodRow[]>([]);
+  const [methodId, setMethodId] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requestState, setRequestState] = useState<RequestState | null>(null);
+
+  useEffect(() => {
+    if (!operator) return;
+    const operatorId = operator.id;
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const supabase = createClient();
+        const { data, error: loadError } = await supabase
+          .from("payment_methods")
+          .select("*")
+          .eq("operator_id", operatorId)
+          .eq("is_active", true)
+          .order("is_default", { ascending: false });
+        if (loadError) throw new Error(loadError.message);
+        if (!cancelled) {
+          const usable = (data ?? []).filter(
+            (method) =>
+              method.daraja_consumer_key &&
+              method.daraja_consumer_secret &&
+              method.daraja_passkey,
+          );
+          setMethods(usable);
+          setMethodId(usable[0]?.id ?? "");
+        }
+      } catch (cause) {
+        if (!cancelled) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not load payment methods.",
+          );
+        }
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [operator]);
 
   const requestId = requestState?.id;
   const requestStatus = requestState?.status;
@@ -90,6 +139,7 @@ export function RequestPaymentModal({
         body: JSON.stringify({
           childId: child.id,
           amountKes: Number(amount),
+          methodId: methodId || undefined,
         }),
       });
       const payload = (await response.json().catch(() => null)) as
@@ -159,6 +209,37 @@ export function RequestPaymentModal({
                 required
               />
             </Field>
+            {methods.length > 1 ? (
+              <Field label="Collect via" htmlFor="request-method">
+                <Select
+                  id="request-method"
+                  value={methodId}
+                  onChange={(event) => setMethodId(event.target.value)}
+                >
+                  {methods.map((method) => (
+                    <option key={method.id} value={method.id}>
+                      {method.kind === "paybill"
+                        ? `Paybill ${method.paybill_number ?? ""}`
+                        : `Till ${method.till_number ?? ""}`}
+                      {method.is_default ? " (default)" : ""}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : methods.length === 1 ? (
+              <p className="text-xs text-muted">
+                Collecting via{" "}
+                {methods[0].kind === "paybill"
+                  ? `Paybill ${methods[0].paybill_number ?? ""}`
+                  : `Till ${methods[0].till_number ?? ""}`}
+                .
+              </p>
+            ) : (
+              <p className="text-xs text-overdue">
+                No payment method has Daraja credentials yet. Finish the
+                Connect M-Pesa setup in Settings.
+              </p>
+            )}
             <p className="rounded-md border border-line bg-background/40 px-3 py-2 text-xs leading-5 text-muted">
               An M-Pesa prompt will be sent to {child.parent.phone}. The
               parent approves it with their M-Pesa PIN.
@@ -167,7 +248,10 @@ export function RequestPaymentModal({
               <Button variant="secondary" onClick={onClose} disabled={sending}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={sending}>
+              <Button
+                type="submit"
+                disabled={sending || methods.length === 0}
+              >
                 <Smartphone className="h-4 w-4" />
                 {sending ? "Sending prompt..." : "Send M-Pesa prompt"}
               </Button>

@@ -86,17 +86,21 @@ export async function POST(request: Request) {
     .eq("operator_id", operator.id)
     .eq("is_active", true)
     .order("is_default", { ascending: false });
-  const method = (methods ?? []).find(
+  const usableMethods = (methods ?? []).filter(
     (item) =>
       item.daraja_consumer_key &&
       item.daraja_consumer_secret &&
       item.daraja_passkey,
   );
+  const method = body.methodId
+    ? usableMethods.find((item) => item.id === body.methodId)
+    : usableMethods[0];
   if (!method) {
     return NextResponse.json(
       {
-        error:
-          "Add Daraja consumer key, secret and passkey to an active M-Pesa method first.",
+        error: body.methodId
+          ? "That payment method is missing Daraja credentials or is inactive."
+          : "Add Daraja consumer key, secret and passkey to an active M-Pesa method first.",
       },
       { status: 400 },
     );
@@ -223,10 +227,13 @@ export async function POST(request: Request) {
       .catch(() => null)) as DarajaStkResponse | null;
 
     if (!stkResponse.ok || stkResult?.ResponseCode !== "0") {
-      const message =
+      const detail =
         stkResult?.errorMessage ??
         stkResult?.ResponseDescription ??
         `Daraja rejected the request (${stkResponse.status}).`;
+      const message = `Daraja rejected ${
+        method.kind === "paybill" ? "Paybill" : "Till"
+      } ${shortcode}: ${detail}`;
       await supabase
         .from("payment_requests")
         .update({ status: "failed", result_desc: message })
