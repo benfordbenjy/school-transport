@@ -50,6 +50,7 @@ export interface MpesaCallbackResponse {
 
 export interface MpesaAllocation {
   status: "allocated" | "unallocated";
+  matchedBy: "child_code" | "phone" | null;
   operatorId: string | null;
   parentId: string | null;
   childId: string | null;
@@ -62,6 +63,7 @@ type MpesaClient = SupabaseClient<Database>;
 function unallocated(reason: string): MpesaAllocation {
   return {
     status: "unallocated",
+    matchedBy: null,
     operatorId: null,
     parentId: null,
     childId: null,
@@ -70,9 +72,13 @@ function unallocated(reason: string): MpesaAllocation {
   };
 }
 
-function allocatedFromChild(child: ChildRow): MpesaAllocation {
+function allocatedFromChild(
+  child: ChildRow,
+  matchedBy: "child_code" | "phone",
+): MpesaAllocation {
   return {
     status: "allocated",
+    matchedBy,
     operatorId: child.operator_id,
     parentId: child.parent_id,
     childId: child.id,
@@ -137,7 +143,7 @@ async function findByPhone(
     }
   }
 
-  return allocatedFromChild(bestChild);
+  return allocatedFromChild(bestChild, "phone");
 }
 
 export async function allocateMpesaPayment(
@@ -153,7 +159,7 @@ export async function allocateMpesaPayment(
       .eq("payment_code", reference.toUpperCase())
       .limit(1)
       .maybeSingle();
-    if (child) return allocatedFromChild(child);
+    if (child) return allocatedFromChild(child, "child_code");
 
     if (/^(\+?254|0)\d{9}$/.test(reference.replace(/[\s-]/g, ""))) {
       const byReferencePhone = await findByPhone(client, reference);

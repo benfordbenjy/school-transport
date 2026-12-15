@@ -1,7 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PaymentChannel } from "@/types";
 import type { Database, PaymentRow } from "@/types/database";
-import { computeLedger } from "@/lib/billing";
+import {
+  computeLedger,
+  splitWaterfall,
+  type WaterfallSplit,
+} from "@/lib/billing";
 import {
   sendPaymentReceipt,
   type HashbackSendResult,
@@ -120,6 +124,128 @@ export async function recordPaymentAndNotify(
   return {
     payment,
     remainingBalanceKes: ledgerAfter.balanceKes,
+    sms,
+    smsError,
+  };
+}
+
+export interface WaterfallPaymentResult {
+  splits: WaterfallSplit[];
+  payments: PaymentRow[];
+  remainingBalanceKes: number;
+  sms: HashbackSendResult | null;
+  smsError: string | null;
+}
+
+export async function recordWaterfallPayments(
+  supabase: SupabaseClient<Database>,
+  input: {
+    operatorId: string;
+    parentId: string;
+    amountKes: number;
+    receiptCode: string | null;
+    notes?: string | null;
+  },
+): Promise<WaterfallPaymentResult> {
+  const { data: parent } = await supabase
+    .from("parents")
+    .select("*")
+    .eq("id", input.parentId)
+    .single();
+  if (!parent) throw new Error("Parent contact not found.");
+
+  const { data: operator } = await supabase
+    .from("operators")
+    .select("*")
+    .eq("id", input.operatorId)
+    .single();
+  if (!operator) throw new Error("Operator not found.");
+
+  const { data: children, error: childrenError } = await supabase
+    .from("children")
+    .select("*")
+    .eq("parent_id", input.parentId)
+    .eq("operator_id", input.operatorId);
+  if (childrenError) throw new Error(childrenError.message);
+  if (!children || children.length === 0) {
+    throw new Error("This parent has no registered children.");
+  }
+
+  const { data: payments, error: paymentsError } = await supabase
+    .from("payments")
+    .select("child_id, period, paid_kes")
+    .in(
+      "child_id",
+      children.map((child) => child.id),
+    );
+  if (paymentsError) throw new Error(paymentsError.message);
+
+  const waterfallChildren = children.map((child) => {
+    const ledger = computeLedger({
+      feeKes: child.monthly_fee_kes,
+      nextDueDate: child.next_due_date,
+      payments: (payments ?? []).filter(
+        (payment) => payment.child_id === child.id,
+      ),
+    });
+    return {
+      childId: child.id,
+      childName: child.full_name,
+      balanceKes: ledger.balanceKes,
+      feeKes: child.monthly_fee_kes,
+    };
+  });
+
+  const splits = splitWaterfall(waterfallChildren, input.amountKes);
+  if (splits.length === 0) throw new Error("Nothing to allocate.");
+
+  const inserted: PaymentRow[] = [];
+  for (const split of splits) {
+    const outcome = await recordPaymentAndNotify(supabase, {
+      operatorId: input.operatorId,
+      parentId: input.parentId,
+      childId: split.childId,
+      amountKes: split.amountKes,
+      channel: "mpesa",
+      receiptCode: input.receiptCode,
+      notes: input.notes,
+      sendReceipt: false,
+    });
+    inserted.push(outcome.payment);
+  }
+
+  const totalBalance = waterfallChildren.reduce(
+    (sum, child) => sum + child.balanceKes,
+    0,
+  );
+  const totalSplit = splits.reduce((sum, split) => sum + split.amountKes, 0);
+  const remainingBalanceKes = Math.max(0, totalBalance - totalSplit);
+
+  let sms: HashbackSendResult | null = null;
+  let smsError: string | null = null;
+  try {
+    sms = await sendPaymentReceipt(supabase, {
+      operatorId: input.operatorId,
+      parentId: input.parentId,
+      childId: splits[0].childId,
+      paymentId: inserted[0].id,
+      toPhone: parent.phone,
+      childName:
+        splits.length === 1 ? splits[0].childName : `${splits.length} children`,
+      amountKes: totalSplit,
+      receiptCode: input.receiptCode,
+      remainingBalanceKes,
+      businessName: operator.business_name,
+      senderId: operator.sender_id,
+    });
+  } catch (cause) {
+    smsError = cause instanceof Error ? cause.message : "Receipt SMS failed.";
+  }
+
+  return {
+    splits,
+    payments: inserted,
+    remainingBalanceKes,
     sms,
     smsError,
   };

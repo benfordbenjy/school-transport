@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { recordPaymentAndNotify } from "@/lib/payments";
+import {
+  recordPaymentAndNotify,
+  recordWaterfallPayments,
+} from "@/lib/payments";
 import {
   allocateMpesaPayment,
   callbackMetadataValue,
@@ -150,12 +153,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    await recordPaymentAndNotify(admin, {
+    await recordWaterfallPayments(admin, {
       operatorId: allocation.operatorId,
       parentId: allocation.parentId,
-      childId: allocation.childId,
       amountKes,
-      channel: "mpesa",
       receiptCode: receipt,
       notes: `STK ${callback.CheckoutRequestID}`,
     });

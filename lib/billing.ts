@@ -48,6 +48,60 @@ function daysUntil(dateIso: string, today: Date): number {
   return Math.round((due.getTime() - start.getTime()) / 86400000);
 }
 
+export interface WaterfallChild {
+  childId: string;
+  childName: string;
+  balanceKes: number;
+  feeKes: number;
+}
+
+export interface WaterfallSplit {
+  childId: string;
+  childName: string;
+  amountKes: number;
+}
+
+export function splitWaterfall(
+  children: WaterfallChild[],
+  amountKes: number,
+): WaterfallSplit[] {
+  const ranked = [...children].sort(
+    (a, b) =>
+      b.balanceKes - a.balanceKes || a.childName.localeCompare(b.childName),
+  );
+  const withBalance = ranked.filter((child) => child.balanceKes > 0);
+  const splits: WaterfallSplit[] = [];
+  let remaining = Math.max(0, Math.round(amountKes));
+
+  for (const child of withBalance) {
+    if (remaining <= 0) break;
+    const take = Math.min(remaining, child.balanceKes);
+    if (take <= 0) continue;
+    splits.push({
+      childId: child.childId,
+      childName: child.childName,
+      amountKes: take,
+    });
+    remaining -= take;
+  }
+
+  if (remaining > 0 && ranked.length > 0) {
+    const target = ranked[0];
+    const existing = splits.find((split) => split.childId === target.childId);
+    if (existing) {
+      existing.amountKes += remaining;
+    } else {
+      splits.push({
+        childId: target.childId,
+        childName: target.childName,
+        amountKes: remaining,
+      });
+    }
+  }
+
+  return splits;
+}
+
 export function computeLedger({
   feeKes,
   nextDueDate,

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { recordPaymentAndNotify } from "@/lib/payments";
+import {
+  recordPaymentAndNotify,
+  recordWaterfallPayments,
+} from "@/lib/payments";
 import {
   allocateMpesaPayment,
   isCallbackAuthorized,
@@ -69,15 +72,25 @@ export async function POST(request: Request) {
   }
 
   try {
-    await recordPaymentAndNotify(admin, {
-      operatorId: allocation.operatorId,
-      parentId: allocation.parentId,
-      childId: allocation.childId,
-      amountKes,
-      channel: "mpesa",
-      receiptCode: payload.TransID,
-      notes: `C2B ${payload.TransactionType ?? "payment"} · ${payload.BusinessShortCode}`,
-    });
+    if (allocation.matchedBy === "phone") {
+      await recordWaterfallPayments(admin, {
+        operatorId: allocation.operatorId,
+        parentId: allocation.parentId,
+        amountKes,
+        receiptCode: payload.TransID,
+        notes: `C2B ${payload.TransactionType ?? "payment"} · ${payload.BusinessShortCode}`,
+      });
+    } else {
+      await recordPaymentAndNotify(admin, {
+        operatorId: allocation.operatorId,
+        parentId: allocation.parentId,
+        childId: allocation.childId,
+        amountKes,
+        channel: "mpesa",
+        receiptCode: payload.TransID,
+        notes: `C2B ${payload.TransactionType ?? "payment"} · ${payload.BusinessShortCode}`,
+      });
+    }
   } catch (cause) {
     console.error("[mpesa:c2b] Could not record payment", cause);
     const failed: C2bConfirmationResponse = {
