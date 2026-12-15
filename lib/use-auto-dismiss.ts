@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 export function useAutoDismiss(
   value: string | null,
   clear: () => void,
-  delayMs = 1000,
+  delayMs = 2500,
 ): void {
   const clearRef = useRef(clear);
 
