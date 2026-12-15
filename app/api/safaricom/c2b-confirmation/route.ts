@@ -101,6 +101,31 @@ export async function POST(request: Request) {
   }
 
   try {
+    const { data: existingPayment } = await admin
+      .from("payments")
+      .select("id")
+      .eq("operator_id", allocation.operatorId)
+      .eq("mpesa_receipt", payload.TransID)
+      .limit(1)
+      .maybeSingle();
+    if (existingPayment) {
+      if (inboxRow) {
+        await admin
+          .from("mpesa_transactions")
+          .update({
+            allocation_status: "allocated",
+            payment_id: existingPayment.id,
+            note: "Duplicate callback - payment already recorded",
+          })
+          .eq("id", inboxRow.id);
+      }
+      const duplicate: C2bConfirmationResponse = {
+        ResultCode: 0,
+        ResultDesc: "Accepted (Duplicate)",
+      };
+      return NextResponse.json(duplicate);
+    }
+
     let recordedPaymentId: string | null = null;
     if (allocation.matchedBy === "phone") {
       const outcome = await recordWaterfallPayments(admin, {
