@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ClipboardPaste } from "lucide-react";
 import type { ChildRecord } from "@/types";
+import { splitEvenly } from "@/lib/billing";
 import { formatKes } from "@/lib/format";
 import { parseMpesaSms } from "@/lib/mpesa-sms";
 import { createClient } from "@/lib/supabase/client";
@@ -54,6 +55,33 @@ export function SmsPasteModal({
 
   const effectiveChildId = childId || suggestedChild?.id || records[0]?.id || "";
 
+  const selectedChild =
+    records.find((child) => child.id === effectiveChildId) ?? null;
+  const siblings = selectedChild
+    ? records.filter((child) => child.parentId === selectedChild.parentId)
+    : [];
+  const matchedByCode = Boolean(
+    parsed.accountReference &&
+      records.some(
+        (child) =>
+          child.paymentCode?.toUpperCase() === parsed.accountReference,
+      ),
+  );
+  const shouldSplit = Boolean(
+    selectedChild && !matchedByCode && siblings.length > 1,
+  );
+  const splitPreview = shouldSplit
+    ? splitEvenly(
+        siblings.map((child) => ({
+          childId: child.id,
+          childName: child.fullName,
+          balanceKes: child.balanceKes,
+          feeKes: child.monthlyFeeKes,
+        })),
+        parsed.amountKes ?? 0,
+      )
+    : [];
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!effectiveChildId) {
@@ -92,24 +120,45 @@ export function SmsPasteModal({
           channel: "mpesa",
           mpesaReceipt: parsed.receipt,
           notes: "Recorded from M-Pesa SMS",
+          splitEvenly: shouldSplit,
         }),
       });
       const payload = (await response.json().catch(() => null)) as {
         error?: string;
         smsError?: string | null;
+        mode?: "split";
+        splits?: Array<{
+          childId: string;
+          childName: string;
+          amountKes: number;
+        }>;
       } | null;
       if (!response.ok) {
         throw new Error(
           payload?.error ?? `Request failed (${response.status}).`,
         );
       }
+
+      let message: string;
+      if (payload?.mode === "split" && payload.splits) {
+        const summary = payload.splits
+          .map(
+            (split) =>
+              `${split.childName.split(" ")[0]} ${formatKes(split.amountKes)}`,
+          )
+          .join(", ");
+        message = `${formatKes(parsed.amountKes)} split across ${payload.splits.length} children (${summary}) and receipt SMS queued.`;
+      } else {
+        message = `${formatKes(parsed.amountKes)} recorded for ${
+          records.find((child) => child.id === effectiveChildId)?.fullName ??
+          "the child"
+        } and receipt SMS queued.`;
+      }
+
       await onRecorded(
         payload?.smsError
           ? `Payment recorded. Receipt SMS failed: ${payload.smsError}`
-          : `${formatKes(parsed.amountKes)} recorded for ${
-              records.find((child) => child.id === effectiveChildId)?.fullName ??
-              "the child"
-            } and receipt SMS queued.`,
+          : message,
       );
     } catch (cause) {
       setError(
@@ -201,6 +250,27 @@ export function SmsPasteModal({
             Suggested: {suggestedChild.fullName} (matched by{" "}
             {parsed.accountReference ? "payment code" : "parent phone"}).
           </p>
+        ) : null}
+
+        {shouldSplit ? (
+          <div className="rounded-md border border-line bg-background/40 p-3 text-xs">
+            <p className="font-medium text-foreground">
+              Even split across {siblings.length} children
+            </p>
+            <ul className="mt-1 space-y-0.5">
+              {splitPreview.map((split) => (
+                <li
+                  key={split.childId}
+                  className="flex items-center justify-between gap-2 text-muted"
+                >
+                  <span>{split.childName}</span>
+                  <span className="tabular-nums text-foreground">
+                    {formatKes(split.amountKes)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
 
         <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">

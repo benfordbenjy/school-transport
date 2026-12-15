@@ -3,6 +3,7 @@ import type { PaymentChannel } from "@/types";
 import type { Database, PaymentRow } from "@/types/database";
 import {
   computeLedger,
+  splitEvenly,
   splitWaterfall,
   type WaterfallSplit,
 } from "@/lib/billing";
@@ -129,7 +130,7 @@ export async function recordPaymentAndNotify(
   };
 }
 
-export interface WaterfallPaymentResult {
+export interface DistributedPaymentResult {
   splits: WaterfallSplit[];
   payments: PaymentRow[];
   remainingBalanceKes: number;
@@ -137,7 +138,7 @@ export interface WaterfallPaymentResult {
   smsError: string | null;
 }
 
-export async function recordWaterfallPayments(
+export async function recordDistributedPayments(
   supabase: SupabaseClient<Database>,
   input: {
     operatorId: string;
@@ -145,8 +146,9 @@ export async function recordWaterfallPayments(
     amountKes: number;
     receiptCode: string | null;
     notes?: string | null;
+    strategy?: "waterfall" | "even";
   },
-): Promise<WaterfallPaymentResult> {
+): Promise<DistributedPaymentResult> {
   const { data: parent } = await supabase
     .from("parents")
     .select("*")
@@ -196,7 +198,10 @@ export async function recordWaterfallPayments(
     };
   });
 
-  const splits = splitWaterfall(waterfallChildren, input.amountKes);
+  const splits =
+    input.strategy === "even"
+      ? splitEvenly(waterfallChildren, input.amountKes)
+      : splitWaterfall(waterfallChildren, input.amountKes);
   if (splits.length === 0) throw new Error("Nothing to allocate.");
 
   const inserted: PaymentRow[] = [];

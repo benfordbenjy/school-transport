@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import type { PaymentChannel } from "@/types";
 import { createClient } from "@/lib/supabase/server";
-import { recordPaymentAndNotify } from "@/lib/payments";
+import {
+  recordDistributedPayments,
+  recordPaymentAndNotify,
+} from "@/lib/payments";
 
 interface ManualPaymentBody {
   childId?: string;
@@ -10,6 +13,7 @@ interface ManualPaymentBody {
   mpesaReceipt?: string;
   notes?: string;
   inboxId?: string;
+  splitEvenly?: boolean;
 }
 
 export async function POST(request: Request) {
@@ -52,6 +56,24 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (body.splitEvenly) {
+      const distributed = await recordDistributedPayments(supabase, {
+        operatorId: operator.id,
+        parentId: child.parent_id,
+        amountKes,
+        receiptCode: body.mpesaReceipt?.trim().toUpperCase() || null,
+        notes: body.notes?.trim() || null,
+        strategy: "even",
+      });
+      return NextResponse.json({
+        mode: "split",
+        splits: distributed.splits,
+        remainingBalanceKes: distributed.remainingBalanceKes,
+        smsStatus: distributed.sms?.status ?? null,
+        smsError: distributed.smsError,
+      });
+    }
+
     const result = await recordPaymentAndNotify(supabase, {
       operatorId: operator.id,
       parentId: child.parent_id,

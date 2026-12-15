@@ -102,6 +102,55 @@ export function splitWaterfall(
   return splits;
 }
 
+export function splitEvenly(
+  children: WaterfallChild[],
+  amountKes: number,
+): WaterfallSplit[] {
+  const ranked = [...children].sort((a, b) =>
+    a.childName.localeCompare(b.childName),
+  );
+  const remainingBalance = new Map(
+    ranked.map((child) => [child.childId, child.balanceKes]),
+  );
+  const allocated = new Map<string, number>();
+  let remaining = Math.max(0, Math.round(amountKes));
+
+  while (remaining > 0) {
+    const owing = ranked.filter(
+      (child) => (remainingBalance.get(child.childId) ?? 0) > 0,
+    );
+    if (owing.length === 0) break;
+    const share = Math.max(1, Math.floor(remaining / owing.length));
+    for (const child of owing) {
+      if (remaining <= 0) break;
+      const available = remainingBalance.get(child.childId) ?? 0;
+      const take = Math.min(share, available, remaining);
+      if (take <= 0) continue;
+      remainingBalance.set(child.childId, available - take);
+      allocated.set(child.childId, (allocated.get(child.childId) ?? 0) + take);
+      remaining -= take;
+    }
+  }
+
+  if (remaining > 0) {
+    const target = ranked[0];
+    if (target) {
+      allocated.set(
+        target.childId,
+        (allocated.get(target.childId) ?? 0) + remaining,
+      );
+    }
+  }
+
+  return ranked
+    .filter((child) => (allocated.get(child.childId) ?? 0) > 0)
+    .map((child) => ({
+      childId: child.childId,
+      childName: child.childName,
+      amountKes: allocated.get(child.childId) ?? 0,
+    }));
+}
+
 export function computeLedger({
   feeKes,
   nextDueDate,

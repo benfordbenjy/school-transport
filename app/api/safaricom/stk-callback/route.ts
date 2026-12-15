@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   recordPaymentAndNotify,
-  recordWaterfallPayments,
+  recordDistributedPayments,
 } from "@/lib/payments";
 import {
   allocateMpesaPayment,
@@ -153,7 +153,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await recordWaterfallPayments(admin, {
+    await recordDistributedPayments(admin, {
       operatorId: allocation.operatorId,
       parentId: allocation.parentId,
       amountKes,
