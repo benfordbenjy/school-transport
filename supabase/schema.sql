@@ -232,6 +232,27 @@ create index if not exists payment_requests_operator_idx
 create index if not exists payment_requests_child_idx
   on public.payment_requests (child_id);
 
+create table if not exists public.mpesa_transactions (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid references public.operators (id) on delete set null,
+  parent_id uuid references public.parents (id) on delete set null,
+  child_id uuid references public.children (id) on delete set null,
+  payment_id uuid references public.payments (id) on delete set null,
+  source text not null check (source in ('c2b_confirmation', 'c2b_validation')),
+  amount_kes numeric(12, 2),
+  phone text,
+  receipt_number text,
+  account_reference text,
+  allocation_status text not null default 'received'
+    check (allocation_status in ('received', 'allocated', 'unallocated', 'failed')),
+  note text,
+  raw_payload jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists mpesa_transactions_operator_idx
+  on public.mpesa_transactions (operator_id, created_at desc);
+
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
@@ -319,6 +340,7 @@ alter table public.sms_logs enable row level security;
 alter table public.reminder_rules enable row level security;
 alter table public.pickup_events enable row level security;
 alter table public.payment_requests enable row level security;
+alter table public.mpesa_transactions enable row level security;
 
 drop policy if exists operators_select_own on public.operators;
 create policy operators_select_own on public.operators
@@ -525,6 +547,16 @@ create policy payment_requests_delete_own on public.payment_requests
 for delete to authenticated
 using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
 
+drop policy if exists mpesa_transactions_select_own on public.mpesa_transactions;
+create policy mpesa_transactions_select_own on public.mpesa_transactions
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists mpesa_transactions_delete_own on public.mpesa_transactions;
+create policy mpesa_transactions_delete_own on public.mpesa_transactions
+for delete to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
 grant usage on schema public to authenticated;
 
 revoke all on
@@ -537,7 +569,8 @@ revoke all on
   public.sms_logs,
   public.reminder_rules,
   public.pickup_events,
-  public.payment_requests
+  public.payment_requests,
+  public.mpesa_transactions
 from anon;
 
 grant select, insert, update, delete on
@@ -552,3 +585,5 @@ grant select, insert, update, delete on
   public.pickup_events,
   public.payment_requests
 to authenticated;
+
+grant select, delete on public.mpesa_transactions to authenticated;

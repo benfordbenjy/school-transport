@@ -169,6 +169,23 @@ export type PaymentRequestRow = {
   updated_at: string;
 }
 
+export type MpesaTransactionRow = {
+  id: string;
+  operator_id: string | null;
+  parent_id: string | null;
+  child_id: string | null;
+  payment_id: string | null;
+  source: "c2b_confirmation" | "c2b_validation";
+  amount_kes: number | null;
+  phone: string | null;
+  receipt_number: string | null;
+  account_reference: string | null;
+  allocation_status: "received" | "allocated" | "unallocated" | "failed";
+  note: string | null;
+  raw_payload: Json;
+  created_at: string;
+}
+
 export type SmsLogRow = {
   id: string;
   operator_id: string;
@@ -343,6 +360,26 @@ export interface Database {
           | "updated_at"
         >;
         Update: Partial<PaymentRequestRow>;
+        Relationships: [];
+      };
+      mpesa_transactions: {
+        Row: MpesaTransactionRow;
+        Insert: InsertOf<
+          MpesaTransactionRow,
+          | "id"
+          | "operator_id"
+          | "parent_id"
+          | "child_id"
+          | "payment_id"
+          | "amount_kes"
+          | "phone"
+          | "receipt_number"
+          | "account_reference"
+          | "allocation_status"
+          | "note"
+          | "created_at"
+        >;
+        Update: Partial<MpesaTransactionRow>;
         Relationships: [];
       };
     };

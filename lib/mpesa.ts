@@ -21,6 +21,8 @@ export interface C2bConfirmationPayload {
   LastName?: string;
 }
 
+export type C2bValidationPayload = C2bConfirmationPayload;
+
 export interface C2bConfirmationResponse {
   ResultCode: number;
   ResultDesc: string;
@@ -233,6 +235,39 @@ export interface RegisterCallbacksResult {
   validationUrl: string;
   response: Record<string, unknown> | null;
   error: string | null;
+}
+
+export async function findOperatorIdByShortcode(
+  client: MpesaClient,
+  shortcode: string,
+): Promise<string | null> {
+  if (!shortcode) return null;
+  const [byPaybill, byTill, byStore] = await Promise.all([
+    client
+      .from("payment_methods")
+      .select("operator_id")
+      .eq("paybill_number", shortcode)
+      .limit(1)
+      .maybeSingle(),
+    client
+      .from("payment_methods")
+      .select("operator_id")
+      .eq("till_number", shortcode)
+      .limit(1)
+      .maybeSingle(),
+    client
+      .from("payment_methods")
+      .select("operator_id")
+      .eq("store_shortcode", shortcode)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  return (
+    byPaybill.data?.operator_id ??
+    byTill.data?.operator_id ??
+    byStore.data?.operator_id ??
+    null
+  );
 }
 
 export function isCallbackAuthorized(url: URL): boolean {

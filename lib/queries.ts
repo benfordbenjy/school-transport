@@ -12,6 +12,7 @@ import { computeLedger, type LedgerPayment } from "@/lib/billing";
 import type {
   ChildRow,
   Database,
+  MpesaTransactionRow,
   OperatorRow,
   ParentRow,
   PaymentRow,
@@ -320,6 +321,21 @@ export async function getDashboardData(
     },
     history,
   };
+}
+
+export async function getMpesaInbox(
+  supabase: TypedSupabaseClient,
+  operatorId: string,
+  limit = 12,
+): Promise<MpesaTransactionRow[]> {
+  const { data, error } = await supabase
+    .from("mpesa_transactions")
+    .select("*")
+    .eq("operator_id", operatorId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return data ?? [];
 }
 
 export async function getSmsLogs(

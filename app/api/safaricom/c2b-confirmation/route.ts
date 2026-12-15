@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { Json } from "@/types/database";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   recordPaymentAndNotify,
@@ -6,6 +7,7 @@ import {
 } from "@/lib/payments";
 import {
   allocateMpesaPayment,
+  findOperatorIdByShortcode,
   isCallbackAuthorized,
   type C2bConfirmationPayload,
   type C2bConfirmationResponse,
@@ -49,6 +51,24 @@ export async function POST(request: Request) {
     return NextResponse.json(unavailable, { status: 503 });
   }
 
+  const inboxOperatorId = await findOperatorIdByShortcode(
+    admin,
+    payload.BusinessShortCode,
+  );
+  const { data: inboxRow } = await admin
+    .from("mpesa_transactions")
+    .insert({
+      operator_id: inboxOperatorId,
+      source: "c2b_confirmation",
+      amount_kes: amountKes,
+      phone: payload.MSISDN,
+      receipt_number: payload.TransID,
+      account_reference: payload.BillRefNumber ?? null,
+      raw_payload: payload as unknown as Json,
+    })
+    .select("id")
+    .single();
+
   const allocation = await allocateMpesaPayment(admin, {
     accountReference: payload.BillRefNumber ?? null,
     phone: payload.MSISDN,
@@ -64,6 +84,15 @@ export async function POST(request: Request) {
       transId: payload.TransID,
       reference: payload.BillRefNumber ?? null,
     });
+    if (inboxRow) {
+      await admin
+        .from("mpesa_transactions")
+        .update({
+          allocation_status: "unallocated",
+          note: allocation.reason,
+        })
+        .eq("id", inboxRow.id);
+    }
     const unallocated: C2bConfirmationResponse = {
       ResultCode: 0,
       ResultDesc: "Accepted (Unallocated)",
@@ -72,16 +101,18 @@ export async function POST(request: Request) {
   }
 
   try {
+    let recordedPaymentId: string | null = null;
     if (allocation.matchedBy === "phone") {
-      await recordWaterfallPayments(admin, {
+      const outcome = await recordWaterfallPayments(admin, {
         operatorId: allocation.operatorId,
         parentId: allocation.parentId,
         amountKes,
         receiptCode: payload.TransID,
         notes: `C2B ${payload.TransactionType ?? "payment"} · ${payload.BusinessShortCode}`,
       });
+      recordedPaymentId = outcome.payments[0]?.id ?? null;
     } else {
-      await recordPaymentAndNotify(admin, {
+      const outcome = await recordPaymentAndNotify(admin, {
         operatorId: allocation.operatorId,
         parentId: allocation.parentId,
         childId: allocation.childId,
@@ -90,9 +121,34 @@ export async function POST(request: Request) {
         receiptCode: payload.TransID,
         notes: `C2B ${payload.TransactionType ?? "payment"} · ${payload.BusinessShortCode}`,
       });
+      recordedPaymentId = outcome.payment.id;
+    }
+    if (inboxRow) {
+      await admin
+        .from("mpesa_transactions")
+        .update({
+          operator_id: allocation.operatorId,
+          parent_id: allocation.parentId,
+          child_id: allocation.childId,
+          allocation_status: "allocated",
+          payment_id: recordedPaymentId,
+        })
+        .eq("id", inboxRow.id);
     }
   } catch (cause) {
     console.error("[mpesa:c2b] Could not record payment", cause);
+    if (inboxRow) {
+      await admin
+        .from("mpesa_transactions")
+        .update({
+          allocation_status: "failed",
+          note:
+            cause instanceof Error
+              ? cause.message
+              : "Could not record payment",
+        })
+        .eq("id", inboxRow.id);
+    }
     const failed: C2bConfirmationResponse = {
       ResultCode: 1,
       ResultDesc: "Could not record payment",

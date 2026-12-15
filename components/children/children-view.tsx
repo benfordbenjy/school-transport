@@ -13,19 +13,25 @@ import {
   Wallet,
 } from "lucide-react";
 import type { ChildRecord, PaymentStatus } from "@/types";
-import type { ParentRow, RouteRow } from "@/types/database";
-import { formatKes } from "@/lib/format";
+import type {
+  MpesaTransactionRow,
+  ParentRow,
+  RouteRow,
+} from "@/types/database";
+import { formatDateTime, formatKes } from "@/lib/format";
 import { cn, initials } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { notifyPaymentsChanged } from "@/lib/events";
 import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import {
   getChildren,
+  getMpesaInbox,
   getParents,
   getRoutes,
   nextPaymentCode,
 } from "@/lib/queries";
 import { queueReminder } from "@/lib/reminders";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
@@ -63,6 +69,7 @@ export function ChildrenView() {
   const [records, setRecords] = useState<ChildRecord[]>([]);
   const [routeOptions, setRouteOptions] = useState<RouteRow[]>([]);
   const [parentOptions, setParentOptions] = useState<ParentRow[]>([]);
+  const [inbox, setInbox] = useState<MpesaTransactionRow[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [statementOpen, setStatementOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -94,15 +101,18 @@ export function ChildrenView() {
     async function load() {
       try {
         const supabase = createClient();
-        const [childList, routeList, parentList] = await Promise.all([
-          getChildren(supabase, operatorId),
-          getRoutes(supabase, operatorId),
-          getParents(supabase, operatorId),
-        ]);
+        const [childList, routeList, parentList, inboxList] =
+          await Promise.all([
+            getChildren(supabase, operatorId),
+            getRoutes(supabase, operatorId),
+            getParents(supabase, operatorId),
+            getMpesaInbox(supabase, operatorId),
+          ]);
         if (!cancelled) {
           setRecords(childList);
           setRouteOptions(routeList);
           setParentOptions(parentList);
+          setInbox(inboxList);
           setError(null);
         }
       } catch (cause) {
@@ -806,6 +816,58 @@ export function ChildrenView() {
             Showing {filtered.length} of {records.length} children.
           </p>
         </>
+      ) : null}
+
+      {!isLoading && inbox.length > 0 ? (
+        <section className="rounded-lg border border-line bg-card">
+          <div className="flex items-center justify-between border-b border-line px-4 py-3">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">
+                M-Pesa inbox
+              </h2>
+              <p className="text-xs text-muted">
+                Paybill/Till callbacks received from Safaricom
+              </p>
+            </div>
+            <Badge tone="neutral">{inbox.length}</Badge>
+          </div>
+          <ul className="divide-y divide-line">
+            {inbox.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground">
+                    {formatKes(entry.amount_kes ?? 0)} ·{" "}
+                    {entry.receipt_number ?? "No receipt"}
+                  </p>
+                  <p className="text-muted">
+                    {entry.phone ?? "Unknown phone"} ·{" "}
+                    {entry.account_reference ?? "No account"} ·{" "}
+                    {formatDateTime(entry.created_at)}
+                  </p>
+                  {entry.note ? (
+                    <p className="text-muted">{entry.note}</p>
+                  ) : null}
+                </div>
+                <Badge
+                  tone={
+                    entry.allocation_status === "allocated"
+                      ? "paid"
+                      : entry.allocation_status === "unallocated"
+                        ? "due"
+                        : entry.allocation_status === "failed"
+                          ? "overdue"
+                          : "neutral"
+                  }
+                >
+                  {entry.allocation_status}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       {childModal.open ? (
