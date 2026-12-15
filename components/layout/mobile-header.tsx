@@ -1,8 +1,8 @@
 "use client";
 
 import { Bus } from "lucide-react";
-import { TestMpesaButton } from "@/components/mpesa/test-mpesa-button";
 import { useOperator } from "@/components/providers/operator-provider";
+import { SignOutButton } from "./sign-out-button";
 
 export function MobileHeader() {
   const { operator } = useOperator();
@@ -18,7 +18,7 @@ export function MobileHeader() {
         </p>
         <p className="text-[11px] text-muted">Operator workspace</p>
       </div>
-      <TestMpesaButton compact />
+      <SignOutButton className="h-12 w-12 shrink-0" />
     </header>
   );
 }

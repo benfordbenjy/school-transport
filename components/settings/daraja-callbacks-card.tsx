@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 
 const endpoints = [
-  { label: "STK Push", path: "/api/mpesa/stk-push" },
+  { label: "STK Push", path: "/api/safaricom/stk-push" },
   { label: "STK Callback", path: "/api/safaricom/stk-callback" },
   { label: "C2B Confirmation", path: "/api/safaricom/c2b-confirmation" },
 ];

@@ -48,32 +48,6 @@ export interface MpesaCallbackResponse {
   ResultDesc: string;
 }
 
-export interface StkPushInput {
-  childId: string;
-  amountKes: number;
-  channel: "paybill" | "till";
-  phone?: string;
-}
-
-export interface StkPushAllocation {
-  status: "allocated" | "unallocated";
-  childName: string | null;
-  receiptCode: string | null;
-  remainingBalanceKes: number | null;
-  smsStatus: string | null;
-  smsError: string | null;
-}
-
-export interface StkPushResponse {
-  MerchantRequestID: string;
-  CheckoutRequestID: string;
-  ResponseCode: string;
-  ResponseDescription: string;
-  CustomerMessage: string;
-  simulated: boolean;
-  allocation: StkPushAllocation;
-}
-
 export interface MpesaAllocation {
   status: "allocated" | "unallocated";
   operatorId: string | null;

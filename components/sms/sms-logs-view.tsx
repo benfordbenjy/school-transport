@@ -7,6 +7,7 @@ import {
   Play,
   ReceiptText,
   Send,
+  Trash2,
   TriangleAlert,
 } from "lucide-react";
 import type { SmsLogWithRecipient } from "@/types";
@@ -16,6 +17,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getSmsLogs } from "@/lib/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { SmsStatusBadge } from "@/components/ui/sms-status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
@@ -113,6 +115,8 @@ export function SmsLogsView() {
   const [running, setRunning] = useState(false);
   const [runMessage, setRunMessage] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
   useEffect(() => {
     if (!operator) return;
@@ -175,6 +179,31 @@ export function SmsLogsView() {
     }
   }
 
+  async function handleClearLogs() {
+    if (!operator) return;
+    setClearing(true);
+    setRunError(null);
+    try {
+      const supabase = createClient();
+      const { error: deleteError } = await supabase
+        .from("sms_logs")
+        .delete()
+        .eq("operator_id", operator.id);
+      if (deleteError) throw new Error(deleteError.message);
+      setLogs([]);
+      setConfirmClear(false);
+      setRunMessage("SMS logs cleared.");
+    } catch (cause) {
+      setRunError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not clear the SMS logs.",
+      );
+    } finally {
+      setClearing(false);
+    }
+  }
+
   const counts = {
     queued: logs.filter((log) => log.status === "queued").length,
     delivered: logs.filter((log) => log.status === "delivered").length,
@@ -202,6 +231,14 @@ export function SmsLogsView() {
             >
               <Play className="h-4 w-4" />
               {running ? "Running..." : "Run reminders now"}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmClear(true)}
+              disabled={clearing || logs.length === 0}
+            >
+              <Trash2 className="h-4 w-4" />
+              Clear logs
             </Button>
           </>
         }
@@ -335,6 +372,38 @@ export function SmsLogsView() {
             )}
           </section>
         </>
+      ) : null}
+
+      {confirmClear ? (
+        <Modal
+          open
+          onClose={() => setConfirmClear(false)}
+          title="Clear SMS logs"
+          description="This cannot be undone."
+        >
+          <div className="space-y-4">
+            <p className="text-sm leading-6 text-foreground">
+              Clear {logs.length} SMS {logs.length === 1 ? "log" : "logs"}? The
+              queue and history for your account will be removed.
+            </p>
+            <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                onClick={() => setConfirmClear(false)}
+                disabled={clearing}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => void handleClearLogs()}
+                disabled={clearing}
+              >
+                {clearing ? "Clearing..." : "Clear logs"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       ) : null}
     </div>
   );

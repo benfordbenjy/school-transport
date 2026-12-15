@@ -642,11 +642,11 @@ export function ChildrenView() {
                         {child.nextDueDate ? ` · due ${child.nextDueDate}` : ""}
                       </span>
                     </div>
-                    <div className="mt-3 flex items-center gap-2">
+                    <div className="mt-3 grid grid-cols-2 gap-2">
                       {unpaid ? (
                         <Button
                           size="sm"
-                          className="flex-1"
+                          className="w-full"
                           variant={isQueued ? "secondary" : "primary"}
                           onClick={() => void handleReminder(child)}
                           disabled={isQueued}
@@ -659,7 +659,7 @@ export function ChildrenView() {
                         <Button
                           size="sm"
                           variant="secondary"
-                          className="flex-1"
+                          className="w-full"
                           onClick={() => setRequestChild(child)}
                         >
                           <Smartphone className="h-3.5 w-3.5" />
@@ -670,7 +670,7 @@ export function ChildrenView() {
                         <Button
                           size="sm"
                           variant="secondary"
-                          className="flex-1"
+                          className="w-full"
                           onClick={() => setPaymentChild(child)}
                         >
                           <Wallet className="h-3.5 w-3.5" />
@@ -680,19 +680,20 @@ export function ChildrenView() {
                       <Button
                         size="sm"
                         variant="secondary"
+                        className="w-full"
                         onClick={() => setChildModal({ open: true, child })}
-                        aria-label={`Edit ${child.fullName}`}
                       >
                         <Pencil className="h-3.5 w-3.5" />
+                        Edit
                       </Button>
                       <Button
                         size="sm"
                         variant="secondary"
                         onClick={() => setDeleteTarget(child)}
-                        aria-label={`Delete ${child.fullName}`}
-                        className="text-overdue hover:bg-overdue/10 hover:text-overdue"
+                        className="w-full text-overdue hover:bg-overdue/10 hover:text-overdue"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
+                        Delete
                       </Button>
                     </div>
                   </article>
