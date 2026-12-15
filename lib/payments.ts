@@ -220,6 +220,11 @@ export async function recordDistributedPayments(
   const totalSplit = splits.reduce((sum, split) => sum + split.amountKes, 0);
   const remainingBalanceKes = Math.max(0, totalBalance - totalSplit);
 
+  const recipientLabel =
+    splits.length === 1
+      ? splits[0].childName
+      : splits.map((split) => split.childName).join(", ");
+
   let sms: HashbackSendResult | null = null;
   let smsError: string | null = null;
   try {
@@ -229,8 +234,7 @@ export async function recordDistributedPayments(
       childId: splits[0].childId,
       paymentId: inserted[0].id,
       toPhone: parent.phone,
-      childName:
-        splits.length === 1 ? splits[0].childName : `${splits.length} children`,
+      childName: recipientLabel,
       amountKes: totalSplit,
       receiptCode: input.receiptCode,
       remainingBalanceKes,
