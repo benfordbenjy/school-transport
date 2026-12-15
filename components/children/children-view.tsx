@@ -42,6 +42,7 @@ import { ChildModal } from "./child-modal";
 import { CsvImportModal } from "./csv-import-modal";
 import { MpesaStatementModal } from "./mpesa-statement-modal";
 import { PaymentModal, type PaymentFormValues } from "./payment-modal";
+import { AssignPaymentModal } from "./assign-payment-modal";
 import { RequestPaymentModal } from "./request-payment-modal";
 
 type StatusFilter = "all" | "overdue" | "partial" | "cleared";
@@ -70,6 +71,9 @@ export function ChildrenView() {
   const [routeOptions, setRouteOptions] = useState<RouteRow[]>([]);
   const [parentOptions, setParentOptions] = useState<ParentRow[]>([]);
   const [inbox, setInbox] = useState<MpesaTransactionRow[]>([]);
+  const [assignTarget, setAssignTarget] = useState<MpesaTransactionRow | null>(
+    null,
+  );
   const [importOpen, setImportOpen] = useState(false);
   const [statementOpen, setStatementOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -851,19 +855,30 @@ export function ChildrenView() {
                     <p className="text-muted">{entry.note}</p>
                   ) : null}
                 </div>
-                <Badge
-                  tone={
-                    entry.allocation_status === "allocated"
-                      ? "paid"
-                      : entry.allocation_status === "unallocated"
-                        ? "due"
-                        : entry.allocation_status === "failed"
-                          ? "overdue"
-                          : "neutral"
-                  }
-                >
-                  {entry.allocation_status}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <Badge
+                    tone={
+                      entry.allocation_status === "allocated"
+                        ? "paid"
+                        : entry.allocation_status === "unallocated"
+                          ? "due"
+                          : entry.allocation_status === "failed"
+                            ? "overdue"
+                            : "neutral"
+                    }
+                  >
+                    {entry.allocation_status}
+                  </Badge>
+                  {entry.allocation_status !== "allocated" ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setAssignTarget(entry)}
+                    >
+                      Assign
+                    </Button>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>
@@ -932,6 +947,27 @@ export function ChildrenView() {
           key={`request-${requestChild.id}`}
           child={requestChild}
           onClose={() => setRequestChild(null)}
+        />
+      ) : null}
+      {assignTarget ? (
+        <AssignPaymentModal
+          key={assignTarget.id}
+          entry={assignTarget}
+          records={records}
+          onClose={() => setAssignTarget(null)}
+          onAssigned={async (message) => {
+            const supabase = createClient();
+            if (operator) {
+              const [childList, inboxList] = await Promise.all([
+                getChildren(supabase, operator.id),
+                getMpesaInbox(supabase, operator.id),
+              ]);
+              setRecords(childList);
+              setInbox(inboxList);
+            }
+            setAssignTarget(null);
+            setNotice(message);
+          }}
         />
       ) : null}
       {cleanupOpen ? (

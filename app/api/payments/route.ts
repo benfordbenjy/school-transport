@@ -9,6 +9,7 @@ interface ManualPaymentBody {
   channel?: PaymentChannel;
   mpesaReceipt?: string;
   notes?: string;
+  inboxId?: string;
 }
 
 export async function POST(request: Request) {
@@ -60,11 +61,31 @@ export async function POST(request: Request) {
       receiptCode: body.mpesaReceipt?.trim().toUpperCase() || null,
       notes: body.notes?.trim() || null,
     });
+    let inboxError: string | null = null;
+    if (body.inboxId) {
+      const { error: updateError } = await supabase
+        .from("mpesa_transactions")
+        .update({
+          operator_id: operator.id,
+          parent_id: child.parent_id,
+          child_id: child.id,
+          payment_id: result.payment.id,
+          allocation_status: "allocated",
+          note: "Assigned manually from the inbox",
+        })
+        .eq("id", body.inboxId);
+      if (updateError) {
+        console.error("[payments] Could not update inbox entry", updateError);
+        inboxError = updateError.message;
+      }
+    }
+
     return NextResponse.json({
       paymentId: result.payment.id,
       remainingBalanceKes: result.remainingBalanceKes,
       smsStatus: result.sms?.status ?? null,
       smsError: result.smsError,
+      inboxError,
     });
   } catch (cause) {
     return NextResponse.json(
