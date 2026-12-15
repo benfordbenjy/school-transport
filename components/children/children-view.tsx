@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  ClipboardPaste,
   Pencil,
   Plus,
   ReceiptText,
@@ -44,6 +45,7 @@ import { MpesaStatementModal } from "./mpesa-statement-modal";
 import { PaymentModal, type PaymentFormValues } from "./payment-modal";
 import { AssignPaymentModal } from "./assign-payment-modal";
 import { RequestPaymentModal } from "./request-payment-modal";
+import { SmsPasteModal } from "./sms-paste-modal";
 
 type StatusFilter = "all" | "overdue" | "partial" | "cleared";
 
@@ -76,6 +78,7 @@ export function ChildrenView() {
   );
   const [importOpen, setImportOpen] = useState(false);
   const [statementOpen, setStatementOpen] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -410,6 +413,14 @@ export function ChildrenView() {
         description="Registered children, their parents and fee status."
         actions={
           <>
+            <Button
+              variant="secondary"
+              onClick={() => setPasteOpen(true)}
+              disabled={!operator}
+            >
+              <ClipboardPaste className="h-4 w-4" />
+              Quick record
+            </Button>
             <Button
               variant="secondary"
               onClick={() => setStatementOpen(true)}
@@ -930,6 +941,19 @@ export function ChildrenView() {
             const supabase = createClient();
             setRecords(await getChildren(supabase, operator.id));
             setStatementOpen(false);
+            setNotice(message);
+          }}
+        />
+      ) : null}
+      {pasteOpen && operator ? (
+        <SmsPasteModal
+          operatorId={operator.id}
+          records={records}
+          onClose={() => setPasteOpen(false)}
+          onRecorded={async (message) => {
+            const supabase = createClient();
+            setRecords(await getChildren(supabase, operator.id));
+            setPasteOpen(false);
             setNotice(message);
           }}
         />
