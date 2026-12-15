@@ -671,7 +671,11 @@ export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
                     required
                   />
                 </Field>
-                <Field label="Store shortcode" htmlFor="method-store">
+                <Field
+                  label="Store shortcode"
+                  htmlFor="method-store"
+                  hint="Reference only - the till number is used for M-Pesa."
+                >
                   <Input
                     id="method-store"
                     inputMode="numeric"

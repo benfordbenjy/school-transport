@@ -223,7 +223,11 @@ export function ConnectMpesaWizard({
                     required
                   />
                 </Field>
-                <Field label="Store shortcode" htmlFor="wizard-store">
+                <Field
+                  label="Store shortcode"
+                  htmlFor="wizard-store"
+                  hint="Reference only - the till number is used for M-Pesa."
+                >
                   <Input
                     id="wizard-store"
                     inputMode="numeric"

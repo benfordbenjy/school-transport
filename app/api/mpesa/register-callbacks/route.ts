@@ -101,7 +101,7 @@ export async function POST(request: Request) {
   const shortcode =
     method.kind === "paybill"
       ? (method.paybill_number ?? "")
-      : (method.store_shortcode ?? method.till_number ?? "");
+      : (method.till_number ?? "");
   if (!shortcode) {
     return NextResponse.json(
       { error: "The payment method is missing a shortcode." },
