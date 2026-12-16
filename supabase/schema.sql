@@ -41,6 +41,9 @@ create table if not exists public.subscription_plans (
   updated_at timestamptz not null default now()
 );
 
+alter table public.subscription_plans
+  add column if not exists monthly_sms_limit integer not null default 30;
+
 insert into public.subscription_plans
   (name, price_kes, billing_interval, max_children, max_routes, automated_sms_enabled, monthly_sms_limit)
 values
@@ -48,9 +51,6 @@ values
   ('Starter Shuttle', 1500, 'monthly', 30, 3, true, 400),
   ('Fleet Pro', 4500, 'monthly', 150, 10, true, 2000)
 on conflict (name) do nothing;
-
-alter table public.subscription_plans
-  add column if not exists monthly_sms_limit integer not null default 30;
 
 create table if not exists public.platform_admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
