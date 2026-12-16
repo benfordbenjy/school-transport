@@ -110,7 +110,7 @@ export async function POST(request: Request) {
       callbackUrl,
     });
 
-    const { data: updated } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("plan_payment_requests")
       .update({
         checkout_request_id: stk.checkoutRequestId,
@@ -119,6 +119,11 @@ export async function POST(request: Request) {
       .eq("id", pending.id)
       .select("*")
       .single();
+    if (updateError || !updated) {
+      throw new Error(
+        `The M-Pesa prompt was sent but could not be linked to your request (${updateError?.message ?? "no row updated"}). Contact support with your M-Pesa receipt.`,
+      );
+    }
 
     return NextResponse.json({
       requestId: updated?.id ?? pending.id,

@@ -737,6 +737,12 @@ create policy plan_payment_requests_insert_own on public.plan_payment_requests
 for insert to authenticated
 with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
 
+drop policy if exists plan_payment_requests_update_own on public.plan_payment_requests;
+create policy plan_payment_requests_update_own on public.plan_payment_requests
+for update to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())))
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
 drop policy if exists mpesa_transactions_select_own on public.mpesa_transactions;
 create policy mpesa_transactions_select_own on public.mpesa_transactions
 for select to authenticated
