@@ -882,18 +882,18 @@ export function ChildrenView() {
                 key={entry.id}
                 className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
               >
-                <div className="min-w-0">
-                  <p className="font-medium text-foreground">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium break-all text-foreground">
                     {formatKes(entry.amount_kes ?? 0)} ·{" "}
                     {entry.receipt_number ?? "No receipt"}
                   </p>
-                  <p className="text-muted">
+                  <p className="break-all text-muted">
                     {entry.phone ?? "Unknown phone"} ·{" "}
                     {entry.account_reference ?? "No account"} ·{" "}
                     {formatDateTime(entry.created_at)}
                   </p>
                   {entry.note ? (
-                    <p className="text-muted">{entry.note}</p>
+                    <p className="break-words text-muted">{entry.note}</p>
                   ) : null}
                 </div>
                 <div className="flex items-center gap-2">

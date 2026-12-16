@@ -103,7 +103,7 @@ export function AssignPaymentModal({
             {formatKes(entry.amount_kes ?? 0)} ·{" "}
             {entry.receipt_number ?? "No receipt"}
           </p>
-          <p className="mt-1 text-muted">
+          <p className="mt-1 break-all text-muted">
             {entry.phone ?? "Unknown phone"} ·{" "}
             {entry.account_reference ?? "No account"} ·{" "}
             {formatDateTime(entry.created_at)}

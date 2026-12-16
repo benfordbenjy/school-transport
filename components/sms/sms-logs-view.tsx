@@ -92,9 +92,11 @@ function SmsLogCard({ log }: { log: SmsLogWithRecipient }) {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
         <span>{log.toPhone}</span>
         {log.error ? (
-          <span className="font-medium text-overdue">{log.error}</span>
+          <span className="min-w-0 font-medium break-all text-overdue">
+            {log.error}
+          </span>
         ) : (
-          <span>
+          <span className="min-w-0 break-all">
             {log.providerMessageId
               ? `HashBack ID ${log.providerMessageId}`
               : "Waiting for a batch"}
