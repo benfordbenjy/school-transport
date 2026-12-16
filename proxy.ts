@@ -48,6 +48,28 @@ export async function proxy(request: NextRequest) {
   }
 
   const { pathname } = request.nextUrl;
+  const isAdminLogin = pathname === "/admin/login";
+  const isAdminArea = pathname === "/admin" || pathname.startsWith("/admin/");
+
+  if (isAdminLogin) {
+    if (isSignedIn) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/admin";
+      redirectUrl.search = "";
+      return NextResponse.redirect(redirectUrl);
+    }
+    return response;
+  }
+
+  if (isAdminArea) {
+    if (!isSignedIn) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/admin/login";
+      redirectUrl.search = "";
+      return NextResponse.redirect(redirectUrl);
+    }
+    return response;
+  }
 
   if (!isSignedIn && !isAuthPath(pathname)) {
     const redirectUrl = request.nextUrl.clone();

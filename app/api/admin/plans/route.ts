@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminErrorResponse, requirePlatformAdmin } from "@/lib/admin";
+import { adminErrorResponse, requirePlatformAdmin } from "@/lib/admin-auth";
 import type { SubscriptionPlanRow } from "@/types/database";
 
 interface PlanBody {

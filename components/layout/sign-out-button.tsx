@@ -5,7 +5,13 @@ import { LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-export function SignOutButton({ className }: { className?: string }) {
+export function SignOutButton({
+  className,
+  redirectTo = "/login",
+}: {
+  className?: string;
+  redirectTo?: string;
+}) {
   const router = useRouter();
 
   async function handleSignOut() {
@@ -14,7 +20,7 @@ export function SignOutButton({ className }: { className?: string }) {
     } catch (error) {
       console.error("Sign out failed", error);
     }
-    router.replace("/login");
+    router.replace(redirectTo);
     router.refresh();
   }
 

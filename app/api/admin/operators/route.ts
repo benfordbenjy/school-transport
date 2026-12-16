@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminErrorResponse, requirePlatformAdmin } from "@/lib/admin";
+import { adminErrorResponse, requirePlatformAdmin } from "@/lib/admin-auth";
 import { DEFAULT_SMS_LIMIT, startOfUtcMonth } from "@/lib/sms-usage";
 import type { AdminOperatorAction, AdminOperatorSummary } from "@/types";
 
