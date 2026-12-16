@@ -74,6 +74,14 @@ function SmsUsageCell({ used, limit }: { used: number; limit: number }) {
   );
 }
 
+function toDateTimeLocal(iso: string): string {
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate(),
+  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function StatusBadge({ status }: { status: AdminOperatorSummary["status"] }) {
   const tone =
     status === "active"
@@ -99,6 +107,10 @@ export function AdminOverviewView() {
     null,
   );
   const [planChoice, setPlanChoice] = useState("");
+  const [trialTarget, setTrialTarget] =
+    useState<AdminOperatorSummary | null>(null);
+  const [trialDays, setTrialDays] = useState("14");
+  const [trialDate, setTrialDate] = useState("");
 
   useAutoDismiss(notice, () => setNotice(null));
 
@@ -167,7 +179,7 @@ export function AdminOverviewView() {
   async function runAction(
     operatorId: string,
     action: AdminOperatorAction,
-    extra?: { planId?: string; days?: number },
+    extra?: { planId?: string; days?: number; trialEndsAt?: string },
   ) {
     setBusyId(operatorId);
     setError(null);
@@ -203,6 +215,22 @@ export function AdminOverviewView() {
     if (!planTarget) return;
     await runAction(planTarget.id, "change_plan", { planId: planChoice });
     setPlanTarget(null);
+  }
+
+  async function handleExtendTrial() {
+    if (!trialTarget) return;
+    await runAction(trialTarget.id, "extend_trial", {
+      days: Number(trialDays) || 14,
+    });
+    setTrialTarget(null);
+  }
+
+  async function handleSetTrialDate() {
+    if (!trialTarget || !trialDate) return;
+    await runAction(trialTarget.id, "extend_trial", {
+      trialEndsAt: new Date(trialDate).toISOString(),
+    });
+    setTrialTarget(null);
   }
 
   const filtered = useMemo(() => {
@@ -245,12 +273,18 @@ export function AdminOverviewView() {
         <Button
           size="sm"
           variant="secondary"
-          onClick={() =>
-            void runAction(operator.id, "extend_trial", { days: 14 })
-          }
+          onClick={() => {
+            setTrialTarget(operator);
+            setTrialDays("14");
+            setTrialDate(
+              operator.trialEndsAt
+                ? toDateTimeLocal(operator.trialEndsAt)
+                : "",
+            );
+          }}
           disabled={busy}
         >
-          +14 days
+          Trial
         </Button>
         <Button
           size="sm"
@@ -569,6 +603,88 @@ export function AdminOverviewView() {
               >
                 {busyId === planTarget.id ? "Saving..." : "Save plan"}
               </Button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+
+      {trialTarget ? (
+        <Modal
+          open
+          onClose={() => setTrialTarget(null)}
+          title="Manage trial"
+          description={trialTarget.businessName}
+        >
+          <div className="space-y-4">
+            <p className="text-xs text-muted">
+              Current trial end:{" "}
+              <span className="font-medium text-foreground">
+                {trialTarget.trialEndsAt
+                  ? formatDateTime(trialTarget.trialEndsAt)
+                  : "Not set"}
+              </span>
+            </p>
+
+            <div className="rounded-md border border-line p-3">
+              <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="trial-days"
+                    className="block text-xs font-medium text-foreground"
+                  >
+                    Extend by (days)
+                  </label>
+                  <Input
+                    id="trial-days"
+                    type="number"
+                    min={1}
+                    max={365}
+                    step={1}
+                    value={trialDays}
+                    onChange={(event) => setTrialDays(event.target.value)}
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={() => void handleExtendTrial()}
+                  disabled={busyId === trialTarget.id}
+                >
+                  Extend
+                </Button>
+              </div>
+            </div>
+
+            <div className="rounded-md border border-line p-3">
+              <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="trial-date"
+                    className="block text-xs font-medium text-foreground"
+                  >
+                    Set exact trial end
+                  </label>
+                  <Input
+                    id="trial-date"
+                    type="datetime-local"
+                    value={trialDate}
+                    onChange={(event) => setTrialDate(event.target.value)}
+                  />
+                  <p className="text-[11px] text-muted">
+                    Use this to undo an accidental extension.
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={() => void handleSetTrialDate()}
+                  disabled={!trialDate || busyId === trialTarget.id}
+                >
+                  Save date
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-line pt-4">
+              <Button onClick={() => setTrialTarget(null)}>Close</Button>
             </div>
           </div>
         </Modal>

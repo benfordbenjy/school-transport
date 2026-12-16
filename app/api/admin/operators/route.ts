@@ -8,6 +8,7 @@ interface OperatorActionBody {
   action?: AdminOperatorAction;
   planId?: string;
   days?: number;
+  trialEndsAt?: string;
 }
 
 export async function GET() {
@@ -130,23 +131,34 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "extend_trial") {
-      const days = Math.min(365, Math.max(1, Math.round(body.days ?? 14)));
-      const currentEnd = operator.trial_ends_at
-        ? new Date(operator.trial_ends_at).getTime()
-        : 0;
-      const base = Math.max(Date.now(), currentEnd);
+      const requestedEnd = body.trialEndsAt
+        ? new Date(body.trialEndsAt)
+        : null;
+      let nextEnd: Date;
+      let message: string;
+
+      if (requestedEnd && !Number.isNaN(requestedEnd.getTime())) {
+        nextEnd = requestedEnd;
+        message = `Trial end set to ${nextEnd.toISOString().slice(0, 10)}.`;
+      } else {
+        const days = Math.min(365, Math.max(1, Math.round(body.days ?? 14)));
+        const currentEnd = operator.trial_ends_at
+          ? new Date(operator.trial_ends_at).getTime()
+          : 0;
+        const base = Math.max(Date.now(), currentEnd);
+        nextEnd = new Date(base + days * 86_400_000);
+        message = `Trial extended by ${days} days.`;
+      }
+
       const { error } = await admin
         .from("operators")
         .update({
           subscription_status: "trial",
-          trial_ends_at: new Date(base + days * 86_400_000).toISOString(),
+          trial_ends_at: nextEnd.toISOString(),
         })
         .eq("id", operator.id);
       if (error) throw new Error(error.message);
-      return NextResponse.json({
-        ok: true,
-        message: `Trial extended by ${days} days.`,
-      });
+      return NextResponse.json({ ok: true, message });
     }
 
     if (body.action === "suspend") {
