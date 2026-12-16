@@ -3,7 +3,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ClipboardPaste } from "lucide-react";
 import type { ChildRecord } from "@/types";
-import { splitEvenly } from "@/lib/billing";
 import { formatKes } from "@/lib/format";
 import { parseMpesaSms } from "@/lib/mpesa-sms";
 import { createClient } from "@/lib/supabase/client";
@@ -70,17 +69,6 @@ export function SmsPasteModal({
   const shouldSplit = Boolean(
     selectedChild && !matchedByCode && siblings.length > 1,
   );
-  const splitPreview = shouldSplit
-    ? splitEvenly(
-        siblings.map((child) => ({
-          childId: child.id,
-          childName: child.fullName,
-          balanceKes: child.balanceKes,
-          feeKes: child.monthlyFeeKes,
-        })),
-        parsed.amountKes ?? 0,
-      )
-    : [];
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -238,39 +226,17 @@ export function SmsPasteModal({
           >
             {records.map((child) => (
               <option key={child.id} value={child.id}>
-                {child.fullName} · {child.parent.fullName} ·{" "}
-                {formatKes(child.balanceKes)} due
+                {child.fullName} · {formatKes(child.balanceKes)} due
               </option>
             ))}
           </Select>
         </Field>
 
         {suggestedChild && !childId ? (
-          <p className="text-xs text-muted">
+          <p className="break-words text-xs text-muted">
             Suggested: {suggestedChild.fullName} (matched by{" "}
             {parsed.accountReference ? "payment code" : "parent phone"}).
           </p>
-        ) : null}
-
-        {shouldSplit ? (
-          <div className="rounded-md border border-line bg-background/40 p-3 text-xs">
-            <p className="font-medium text-foreground">
-              Even split across {siblings.length} children
-            </p>
-            <ul className="mt-1 space-y-0.5">
-              {splitPreview.map((split) => (
-                <li
-                  key={split.childId}
-                  className="flex items-center justify-between gap-2 text-muted"
-                >
-                  <span>{split.childName}</span>
-                  <span className="tabular-nums text-foreground">
-                    {formatKes(split.amountKes)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
         ) : null}
 
         <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
