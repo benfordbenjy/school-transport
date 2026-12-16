@@ -425,7 +425,7 @@ export function PlansView() {
                       : `Termly (${plan?.term_duration_days ?? 100} days)`}
                   {subscription.expiresAt
                     ? ` · expires ${formatDateTime(subscription.expiresAt)} · ${subscription.daysRemaining} days left`
-                    : " · no expiry set"}
+                    : " · no expiry set - contact the platform admin"}
                 </p>
               </div>
               <Badge tone={statusTone}>{statusLabel}</Badge>

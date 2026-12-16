@@ -533,7 +533,7 @@ export function AdminOverviewView() {
                       {operator.billingCycle} ·{" "}
                       {operator.subscriptionExpiresAt
                         ? `expires ${formatDateTime(operator.subscriptionExpiresAt)} · ${operator.daysRemaining}d left`
-                        : "no expiry set"}
+                        : "no expiry - set it in Subscription"}
                     </p>
                     {operator.upgradePlanName ? (
                       <Badge tone="due" className="mt-1">
