@@ -189,6 +189,26 @@ export interface HashbackSettings {
   paymentReceipts: boolean;
 }
 
+export interface AdminBillingPayment {
+  id: string;
+  operatorName: string;
+  planName: string;
+  billingCycle: "monthly" | "termly";
+  amountKes: number;
+  mpesaReceipt: string | null;
+  phone: string;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminBillingSummary {
+  totalCollectedKes: number;
+  monthCollectedKes: number;
+  successfulCount: number;
+  pendingCount: number;
+  payments: AdminBillingPayment[];
+}
+
 export interface AdminHashbackCredit {
   available: boolean;
   balanceKes?: number;

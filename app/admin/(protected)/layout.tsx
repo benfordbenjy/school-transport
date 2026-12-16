@@ -49,6 +49,12 @@ export default async function AdminLayout({
               >
                 Plans
               </Link>
+              <Link
+                href="/admin/billing"
+                className="rounded-md px-3 py-2 text-foreground hover:bg-background"
+              >
+                Billing
+              </Link>
             </nav>
             {adminEmail ? (
               <span className="hidden rounded-full border border-line bg-background px-2.5 py-1 text-[11px] font-medium text-muted sm:inline">
