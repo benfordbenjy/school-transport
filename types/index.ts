@@ -219,6 +219,8 @@ export interface AdminOperatorSummary {
   childrenCount: number;
   smsUsed: number;
   smsLimit: number;
+  upgradePlanName: string | null;
+  upgradeRequestedAt: string | null;
   createdAt: string;
 }
 

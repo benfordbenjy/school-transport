@@ -48,6 +48,8 @@ export type OperatorRow = {
   plan_id: string | null;
   subscription_status: OperatorSubscriptionStatus;
   trial_ends_at: string | null;
+  upgrade_request_plan_id: string | null;
+  upgrade_requested_at: string | null;
   overdue_reminders_enabled: boolean;
   payment_receipts_enabled: boolean;
   created_at: string;
@@ -248,6 +250,8 @@ export interface Database {
           | "plan_id"
           | "subscription_status"
           | "trial_ends_at"
+          | "upgrade_request_plan_id"
+          | "upgrade_requested_at"
           | "overdue_reminders_enabled"
           | "payment_receipts_enabled"
           | "created_at"

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import type { SubscriptionPlanRow } from "@/types/database";
@@ -85,8 +86,16 @@ export function UpgradePrompt({
           stays exactly as it is.
         </p>
 
-        <div className="flex justify-end border-t border-line pt-4">
-          <Button onClick={onClose}>Got it</Button>
+        <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onClose}>
+            Got it
+          </Button>
+          <Link
+            href="/plans"
+            className="inline-flex h-12 items-center justify-center rounded-md bg-paid px-4 text-sm font-medium text-white hover:bg-paid/90 md:h-10"
+          >
+            View plans
+          </Link>
         </div>
       </div>
     </Modal>

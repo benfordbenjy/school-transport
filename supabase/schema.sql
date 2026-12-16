@@ -64,6 +64,10 @@ alter table public.operators
   add column if not exists subscription_status text not null default 'trial';
 alter table public.operators
   add column if not exists trial_ends_at timestamptz;
+alter table public.operators
+  add column if not exists upgrade_request_plan_id uuid references public.subscription_plans (id) on delete set null;
+alter table public.operators
+  add column if not exists upgrade_requested_at timestamptz;
 
 update public.operators
   set plan_id = (select id from public.subscription_plans where name = 'Free Trial' limit 1)

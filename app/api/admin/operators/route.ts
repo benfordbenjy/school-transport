@@ -68,6 +68,10 @@ export async function GET() {
         smsLimit:
           (row.plan_id ? planLimitById.get(row.plan_id) : undefined) ??
           DEFAULT_SMS_LIMIT,
+        upgradePlanName: row.upgrade_request_plan_id
+          ? (planNameById.get(row.upgrade_request_plan_id) ?? null)
+          : null,
+        upgradeRequestedAt: row.upgrade_requested_at,
         createdAt: row.created_at,
       }),
     );

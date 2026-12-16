@@ -504,6 +504,11 @@ export function AdminOverviewView() {
                         ? `Trial ends ${formatDateTime(operator.trialEndsAt)}`
                         : "No trial end"}
                     </p>
+                    {operator.upgradePlanName ? (
+                      <Badge tone="due" className="mt-1">
+                        Upgrade request: {operator.upgradePlanName}
+                      </Badge>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3">
                     <StatusBadge status={operator.status} />
@@ -552,6 +557,11 @@ export function AdminOverviewView() {
                     : "No trial end"}
                 </span>
               </div>
+              {operator.upgradePlanName ? (
+                <Badge tone="due" className="mt-2">
+                  Upgrade request: {operator.upgradePlanName}
+                </Badge>
+              ) : null}
               <div className="mt-3">{rowActions(operator)}</div>
             </article>
           ))}

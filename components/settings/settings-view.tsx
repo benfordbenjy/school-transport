@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Building2,
   Bus,
+  ChevronRight,
+  CreditCard,
   ExternalLink,
   LockKeyhole,
   MessageSquareText,
@@ -805,6 +808,24 @@ export function SettingsView({
       {notice ? (
         <Notice message={notice} tone="paid" onDismiss={() => setNotice(null)} />
       ) : null}
+
+      <Link
+        href="/plans"
+        className="flex items-center gap-3 rounded-lg border border-line bg-card p-4 hover:bg-background md:hidden"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-paid/10 text-paid">
+          <CreditCard className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-foreground">
+            Subscription & Plan
+          </p>
+          <p className="truncate text-xs text-muted">
+            {access.planName} · view usage and upgrade
+          </p>
+        </div>
+        <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
+      </Link>
 
       <ProfileCard
         key={operator.id}

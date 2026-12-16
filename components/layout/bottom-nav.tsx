@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { isActivePath, navItems } from "./nav-config";
+import { bottomNavItems, isActivePath } from "./nav-config";
 
 export function BottomNav() {
   const pathname = usePathname();
@@ -14,7 +14,7 @@ export function BottomNav() {
       aria-label="Main"
     >
       <div className="grid grid-cols-4">
-        {navItems.map((item) => {
+        {bottomNavItems.map((item) => {
           const active = isActivePath(pathname, item.href);
           const Icon = item.icon;
           return (

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useOperator } from "@/components/providers/operator-provider";
 import { createClient } from "@/lib/supabase/client";
@@ -65,15 +66,17 @@ export function SmsUsageMeter({ className }: { className?: string }) {
           style={{ width: `${percent}%` }}
         />
       </div>
-      {percent >= 100 ? (
-        <p className="mt-1.5 text-[11px] text-overdue">
-          You have reached your plan&apos;s monthly SMS limit. Upgrade your plan
-          to send more.
-        </p>
-      ) : percent >= 80 ? (
-        <p className="mt-1.5 text-[11px] text-due">
-          {Math.max(0, limit - used)} SMS left this month.
-        </p>
+      {percent >= 80 ? (
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px]">
+          <span className={percent >= 100 ? "text-overdue" : "text-due"}>
+            {percent >= 100
+              ? "You have reached your plan's monthly SMS limit."
+              : `${Math.max(0, limit - used)} SMS left this month.`}
+          </span>
+          <Link href="/plans" className="font-medium text-paid hover:underline">
+            View plans
+          </Link>
+        </div>
       ) : null}
     </div>
   );

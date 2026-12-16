@@ -1,4 +1,5 @@
 import {
+  CreditCard,
   Home,
   MessageSquareText,
   Settings,
@@ -16,8 +17,13 @@ export const navItems: NavItem[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/children", label: "Children", icon: Users },
   { href: "/sms-logs", label: "SMS Logs", icon: MessageSquareText },
+  { href: "/plans", label: "Plans & Billing", icon: CreditCard },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
+
+export const bottomNavItems: NavItem[] = navItems.filter(
+  (item) => item.href !== "/plans",
+);
 
 export function isActivePath(pathname: string | null, href: string): boolean {
   if (!pathname) return false;

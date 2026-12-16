@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useOperator } from "@/components/providers/operator-provider";
 import { resolvePlanAccess } from "@/lib/plan";
 
@@ -16,9 +17,19 @@ export function SubscriptionBanner() {
           : "border-due/20 bg-due/5 text-due"
       }`}
     >
-      {access.blocked
-        ? access.blockReason
-        : "Your subscription is past due. Contact the platform admin to keep automated reminders."}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span>
+          {access.blocked
+            ? access.blockReason
+            : "Your subscription is past due. Contact the platform admin to keep automated reminders."}
+        </span>
+        <Link
+          href="/plans"
+          className="font-medium underline underline-offset-2"
+        >
+          View plans
+        </Link>
+      </div>
     </div>
   );
 }
