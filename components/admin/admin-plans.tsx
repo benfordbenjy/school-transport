@@ -25,6 +25,7 @@ function PlanEditor({
     maxChildren: String(plan.max_children),
     maxRoutes: String(plan.max_routes),
     automatedSmsEnabled: plan.automated_sms_enabled,
+    monthlySmsLimit: String(plan.monthly_sms_limit),
     isActive: plan.is_active,
   });
   const [saving, setSaving] = useState(false);
@@ -45,6 +46,7 @@ function PlanEditor({
           billingInterval: draft.billingInterval,
           maxChildren: Number(draft.maxChildren),
           maxRoutes: Number(draft.maxRoutes),
+          monthlySmsLimit: Number(draft.monthlySmsLimit),
           automatedSmsEnabled: draft.automatedSmsEnabled,
           isActive: draft.isActive,
         }),
@@ -167,6 +169,24 @@ function PlanEditor({
               }
             />
           </Field>
+          <Field
+            label="Monthly SMS quota"
+            htmlFor={`plan-sms-${plan.id}`}
+          >
+            <Input
+              id={`plan-sms-${plan.id}`}
+              type="number"
+              min={0}
+              step={1}
+              value={draft.monthlySmsLimit}
+              onChange={(event) =>
+                setDraft((previous) => ({
+                  ...previous,
+                  monthlySmsLimit: event.target.value,
+                }))
+              }
+            />
+          </Field>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <label className="flex items-center gap-2 text-xs font-medium text-foreground">
@@ -221,6 +241,7 @@ export function AdminPlansView() {
     billingInterval: "monthly",
     maxChildren: "10",
     maxRoutes: "2",
+    monthlySmsLimit: "30",
     automatedSmsEnabled: false,
   });
 
@@ -273,6 +294,7 @@ export function AdminPlansView() {
           billingInterval: newPlan.billingInterval,
           maxChildren: Number(newPlan.maxChildren),
           maxRoutes: Number(newPlan.maxRoutes),
+          monthlySmsLimit: Number(newPlan.monthlySmsLimit),
           automatedSmsEnabled: newPlan.automatedSmsEnabled,
         }),
       });
@@ -290,6 +312,7 @@ export function AdminPlansView() {
         billingInterval: "monthly",
         maxChildren: "10",
         maxRoutes: "2",
+        monthlySmsLimit: "30",
         automatedSmsEnabled: false,
       });
       setNotice("Plan created.");
@@ -425,6 +448,21 @@ export function AdminPlansView() {
                     setNewPlan((previous) => ({
                       ...previous,
                       maxRoutes: event.target.value,
+                    }))
+                  }
+                />
+              </Field>
+              <Field label="Monthly SMS quota" htmlFor="new-plan-sms">
+                <Input
+                  id="new-plan-sms"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={newPlan.monthlySmsLimit}
+                  onChange={(event) =>
+                    setNewPlan((previous) => ({
+                      ...previous,
+                      monthlySmsLimit: event.target.value,
                     }))
                   }
                 />

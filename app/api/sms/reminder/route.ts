@@ -119,6 +119,17 @@ export async function POST(request: Request) {
       message,
       senderId: operator.sender_id,
     });
+    if (result.code === "SMS_QUOTA_EXCEEDED") {
+      return NextResponse.json(
+        {
+          error: `You have reached your plan's monthly SMS limit (${result.used}/${result.limit}). Upgrade your plan to send more reminders.`,
+          code: "SMS_QUOTA_EXCEEDED",
+          used: result.used,
+          limit: result.limit,
+        },
+        { status: 403 },
+      );
+    }
     return NextResponse.json(result);
   } catch (cause) {
     return NextResponse.json(

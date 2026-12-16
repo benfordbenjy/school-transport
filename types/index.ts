@@ -189,6 +189,13 @@ export interface HashbackSettings {
   paymentReceipts: boolean;
 }
 
+export interface AdminHashbackCredit {
+  available: boolean;
+  balanceKes?: number;
+  units?: number;
+  message?: string;
+}
+
 export interface AdminOverview {
   totalOperators: number;
   activeAccounts: number;
@@ -196,6 +203,7 @@ export interface AdminOverview {
   expiredAccounts: number;
   totalChildren: number;
   totalSms: number;
+  hashbackCredit: AdminHashbackCredit;
 }
 
 export interface AdminOperatorSummary {
@@ -209,6 +217,8 @@ export interface AdminOperatorSummary {
   status: "trial" | "active" | "past_due" | "suspended";
   trialEndsAt: string | null;
   childrenCount: number;
+  smsUsed: number;
+  smsLimit: number;
   createdAt: string;
 }
 
@@ -220,6 +230,7 @@ export interface AdminPlan {
   maxChildren: number;
   maxRoutes: number;
   automatedSmsEnabled: boolean;
+  monthlySmsLimit: number;
   isActive: boolean;
 }
 

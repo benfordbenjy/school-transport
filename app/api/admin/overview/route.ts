@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminErrorResponse, requirePlatformAdmin } from "@/lib/admin";
-import type { AdminOverview } from "@/types";
+import { getHashbackBalance } from "@/lib/hashback";
+import type { AdminHashbackCredit, AdminOverview } from "@/types";
 
 export async function GET() {
   try {
@@ -20,6 +21,32 @@ export async function GET() {
       Boolean(trialEndsAt) &&
       new Date(trialEndsAt as string).getTime() <= now;
 
+    let hashbackCredit: AdminHashbackCredit;
+    if (process.env.HASHBACK_MODE === "live" && process.env.HASHBACK_API_KEY) {
+      try {
+        const balance = await getHashbackBalance();
+        hashbackCredit = {
+          available: true,
+          balanceKes: balance.balanceKes,
+          units: balance.units,
+        };
+      } catch (cause) {
+        hashbackCredit = {
+          available: false,
+          message:
+            cause instanceof Error
+              ? cause.message
+              : "Could not fetch the HashBack balance.",
+        };
+      }
+    } else {
+      hashbackCredit = {
+        available: false,
+        message:
+          "Sandbox mode - set HASHBACK_MODE=live with a real API key to see the master balance.",
+      };
+    }
+
     const overview: AdminOverview = {
       totalOperators: rows.length,
       activeAccounts: rows.filter((row) => row.subscription_status === "active")
@@ -34,6 +61,7 @@ export async function GET() {
       ).length,
       totalChildren: childrenResult.count ?? 0,
       totalSms: smsResult.count ?? 0,
+      hashbackCredit,
     };
     return NextResponse.json(overview);
   } catch (cause) {

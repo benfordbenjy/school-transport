@@ -29,6 +29,7 @@ import {
   UpgradePrompt,
   type UpgradePromptState,
 } from "@/components/ui/upgrade-prompt";
+import { SmsUsageMeter } from "@/components/sms/sms-usage-meter";
 import { CollectionTargetsCard } from "./collection-targets-card";
 import { DarajaCallbacksCard } from "./daraja-callbacks-card";
 import { PaymentMethodsCard } from "./payment-methods-card";
@@ -843,6 +844,8 @@ export function SettingsView({
         appOrigin={appOrigin}
         hasCallbackSecret={hasCallbackSecret}
       />
+
+      <SmsUsageMeter />
 
       <HashbackCard operator={operator} onSaved={setNotice} />
 

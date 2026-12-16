@@ -17,7 +17,7 @@ import type {
   AdminOverview,
 } from "@/types";
 import type { SubscriptionPlanRow } from "@/types/database";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatKes } from "@/lib/format";
 import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,21 @@ function Stat({
         {value.toLocaleString("en-KE")}
       </p>
     </div>
+  );
+}
+
+function SmsUsageCell({ used, limit }: { used: number; limit: number }) {
+  const percent = limit > 0 ? (used / limit) * 100 : 100;
+  const tone =
+    percent >= 100
+      ? "text-overdue"
+      : percent >= 80
+        ? "text-due"
+        : "text-muted";
+  return (
+    <span className={`text-xs tabular-nums ${tone}`}>
+      {used} / {limit} SMS
+    </span>
   );
 }
 
@@ -321,6 +336,35 @@ export function AdminOverviewView() {
         </div>
       ) : null}
 
+      {overview ? (
+        <div className="rounded-lg border border-line bg-card p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-muted">Master HashBack credit</p>
+            <MessageSquareText
+              className="h-3.5 w-3.5 text-muted"
+              aria-hidden="true"
+            />
+          </div>
+          {overview.hashbackCredit.available ? (
+            <>
+              <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                {formatKes(overview.hashbackCredit.balanceKes ?? 0)}
+              </p>
+              {overview.hashbackCredit.units !== undefined ? (
+                <p className="mt-1 text-xs text-muted">
+                  {overview.hashbackCredit.units.toLocaleString("en-KE")} SMS
+                  units available
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <p className="mt-2 text-xs leading-5 text-muted">
+              {overview.hashbackCredit.message ?? "Balance unavailable."}
+            </p>
+          )}
+        </div>
+      ) : null}
+
       <section className="rounded-lg border border-line bg-card">
         <div className="flex flex-col gap-3 border-b border-line px-4 py-4 md:flex-row md:items-center md:justify-between md:px-5">
           <div>
@@ -393,6 +437,9 @@ export function AdminOverviewView() {
                   Children
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">
+                  SMS this month
+                </th>
+                <th scope="col" className="px-4 py-3 text-right font-medium">
                   Actions
                 </th>
               </tr>
@@ -430,6 +477,12 @@ export function AdminOverviewView() {
                   <td className="px-4 py-3 text-right tabular-nums text-foreground">
                     {operator.childrenCount}
                   </td>
+                  <td className="px-4 py-3 text-right">
+                    <SmsUsageCell
+                      used={operator.smsUsed}
+                      limit={operator.smsLimit}
+                    />
+                  </td>
                   <td className="px-4 py-3">{rowActions(operator)}</td>
                 </tr>
               ))}
@@ -455,6 +508,10 @@ export function AdminOverviewView() {
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                 <span>Plan: {operator.planName ?? "None"}</span>
                 <span>Children: {operator.childrenCount}</span>
+                <SmsUsageCell
+                  used={operator.smsUsed}
+                  limit={operator.smsLimit}
+                />
                 <span>
                   {operator.trialEndsAt
                     ? `Trial ends ${formatDateTime(operator.trialEndsAt)}`

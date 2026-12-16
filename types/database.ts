@@ -62,6 +62,7 @@ export type SubscriptionPlanRow = {
   max_children: number;
   max_routes: number;
   automated_sms_enabled: boolean;
+  monthly_sms_limit: number;
   is_active: boolean;
   created_at: string;
   updated_at: string;

@@ -297,7 +297,7 @@ export async function POST(
 
       const roster = await buildRoster(client, route);
       try {
-        await sendHashbackSms(client, {
+        const sendResult = await sendHashbackSms(client, {
           operatorId: route.operator_id,
           parentId: parent.id,
           childId: child.id,
@@ -306,6 +306,16 @@ export async function POST(
           message,
           senderId: operator.sender_id,
         });
+        if (sendResult.code === "SMS_QUOTA_EXCEEDED") {
+          return NextResponse.json({
+            ...roster,
+            reminder: {
+              childName: child.full_name,
+              status: "failed",
+              message: `Monthly SMS limit reached (${sendResult.used}/${sendResult.limit}).`,
+            },
+          } satisfies PickupResponse);
+        }
         return NextResponse.json({
           ...roster,
           reminder: { childName: child.full_name, status: "sent" },

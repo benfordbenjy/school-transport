@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminErrorResponse, requirePlatformAdmin } from "@/lib/admin";
+import { DEFAULT_SMS_LIMIT, startOfUtcMonth } from "@/lib/sms-usage";
 import type { AdminOperatorAction, AdminOperatorSummary } from "@/types";
 
 interface OperatorActionBody {
@@ -12,13 +13,19 @@ interface OperatorActionBody {
 export async function GET() {
   try {
     const { admin } = await requirePlatformAdmin();
-    const [operatorsResult, plansResult, childrenResult] = await Promise.all([
-      admin.from("operators").select("*").order("created_at", {
-        ascending: false,
-      }),
-      admin.from("subscription_plans").select("id, name"),
-      admin.from("children").select("operator_id"),
-    ]);
+    const [operatorsResult, plansResult, childrenResult, smsResult] =
+      await Promise.all([
+        admin.from("operators").select("*").order("created_at", {
+          ascending: false,
+        }),
+        admin.from("subscription_plans").select("id, name, monthly_sms_limit"),
+        admin.from("children").select("operator_id"),
+        admin
+          .from("sms_logs")
+          .select("operator_id")
+          .gte("created_at", startOfUtcMonth())
+          .in("status", ["sent", "delivered"]),
+      ]);
     if (operatorsResult.error) {
       throw new Error(operatorsResult.error.message);
     }
@@ -26,12 +33,22 @@ export async function GET() {
     const planNameById = new Map(
       (plansResult.data ?? []).map((plan) => [plan.id, plan.name]),
     );
+    const planLimitById = new Map(
+      (plansResult.data ?? []).map((plan) => [
+        plan.id,
+        plan.monthly_sms_limit,
+      ]),
+    );
     const childCounts = new Map<string, number>();
     for (const child of childrenResult.data ?? []) {
       childCounts.set(
         child.operator_id,
         (childCounts.get(child.operator_id) ?? 0) + 1,
       );
+    }
+    const smsUsage = new Map<string, number>();
+    for (const log of smsResult.data ?? []) {
+      smsUsage.set(log.operator_id, (smsUsage.get(log.operator_id) ?? 0) + 1);
     }
 
     const operators: AdminOperatorSummary[] = (operatorsResult.data ?? []).map(
@@ -46,6 +63,10 @@ export async function GET() {
         status: row.subscription_status,
         trialEndsAt: row.trial_ends_at,
         childrenCount: childCounts.get(row.id) ?? 0,
+        smsUsed: smsUsage.get(row.id) ?? 0,
+        smsLimit:
+          (row.plan_id ? planLimitById.get(row.plan_id) : undefined) ??
+          DEFAULT_SMS_LIMIT,
         createdAt: row.created_at,
       }),
     );

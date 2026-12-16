@@ -23,6 +23,7 @@ import { Modal } from "@/components/ui/modal";
 import { SmsStatusBadge } from "@/components/ui/sms-status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
+import { SmsUsageMeter } from "./sms-usage-meter";
 
 type LogFilter = "all" | "reminders" | "receipts" | "failed";
 
@@ -273,6 +274,8 @@ export function SmsLogsView() {
           {error}
         </p>
       ) : null}
+
+      <SmsUsageMeter />
 
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-lg border border-line bg-card p-3">

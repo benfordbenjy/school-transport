@@ -140,6 +140,7 @@ export async function runReminders(
     failed: 0,
     details: [],
   };
+  const quotaExhausted = new Set<string>();
 
   for (const child of children) {
     if (!child.next_due_date) {
@@ -187,6 +188,18 @@ export async function runReminders(
         trigger,
         status: "skipped",
         reason: "Already reminded today",
+      });
+      continue;
+    }
+
+    if (quotaExhausted.has(child.operator_id)) {
+      result.skipped++;
+      result.details.push({
+        childId: child.id,
+        childName: child.full_name,
+        trigger,
+        status: "skipped",
+        reason: "Monthly SMS quota reached",
       });
       continue;
     }
@@ -259,7 +272,7 @@ export async function runReminders(
     });
 
     try {
-      await sendHashbackSms(client, {
+      const sendResult = await sendHashbackSms(client, {
         operatorId: child.operator_id,
         parentId: parent.id,
         childId: child.id,
@@ -268,14 +281,26 @@ export async function runReminders(
         message,
         senderId: operator.sender_id,
       });
-      result.sent++;
-      remindedToday.add(child.id);
-      result.details.push({
-        childId: child.id,
-        childName: child.full_name,
-        trigger,
-        status: "sent",
-      });
+      if (sendResult.code === "SMS_QUOTA_EXCEEDED") {
+        quotaExhausted.add(child.operator_id);
+        result.skipped++;
+        result.details.push({
+          childId: child.id,
+          childName: child.full_name,
+          trigger,
+          status: "skipped",
+          reason: "Monthly SMS quota reached",
+        });
+      } else {
+        result.sent++;
+        remindedToday.add(child.id);
+        result.details.push({
+          childId: child.id,
+          childName: child.full_name,
+          trigger,
+          status: "sent",
+        });
+      }
     } catch (cause) {
       result.failed++;
       result.details.push({

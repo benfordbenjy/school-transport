@@ -112,6 +112,9 @@ export async function recordPaymentAndNotify(
         businessName: operator.business_name,
         senderId: operator.sender_id,
       });
+      if (sms.code === "SMS_QUOTA_EXCEEDED") {
+        smsError = `Monthly SMS limit reached (${sms.used}/${sms.limit}). The receipt was not sent.`;
+      }
     } catch (cause) {
       smsError =
         cause instanceof Error ? cause.message : "Receipt SMS failed.";
@@ -241,6 +244,9 @@ export async function recordDistributedPayments(
       businessName: operator.business_name,
       senderId: operator.sender_id,
     });
+    if (sms.code === "SMS_QUOTA_EXCEEDED") {
+      smsError = `Monthly SMS limit reached (${sms.used}/${sms.limit}). The receipt was not sent.`;
+    }
   } catch (cause) {
     smsError = cause instanceof Error ? cause.message : "Receipt SMS failed.";
   }

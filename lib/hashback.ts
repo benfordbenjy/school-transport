@@ -3,6 +3,12 @@ import type { SmsKind } from "@/types";
 import type { Database, SmsLogRow } from "@/types/database";
 import { formatKes } from "@/lib/format";
 import { normalizeKenyanPhone } from "@/lib/phone";
+import {
+  DEFAULT_SMS_LIMIT,
+  buildSmsUsage,
+  startOfUtcMonth,
+  type SmsUsageSummary,
+} from "@/lib/sms-usage";
 
 export type HashbackMode = "sandbox" | "live";
 
@@ -31,13 +37,50 @@ export interface HashbackSendInput {
 }
 
 export interface HashbackSendResult {
-  ok: boolean;
+  success: boolean;
+  code?: "SMS_QUOTA_EXCEEDED";
+  used?: number;
+  limit?: number;
+  remaining?: number;
   mode: HashbackMode;
   to: string;
   status: SmsLogRow["status"];
   providerMessageId: string | null;
   error: string | null;
-  logId: string;
+  logId: string | null;
+}
+
+export async function getOperatorMonthlySmsUsage(
+  client: SupabaseClient<Database>,
+  operatorId: string,
+): Promise<SmsUsageSummary> {
+  const periodStart = startOfUtcMonth();
+  const [countResult, operatorResult] = await Promise.all([
+    client
+      .from("sms_logs")
+      .select("id", { count: "exact", head: true })
+      .eq("operator_id", operatorId)
+      .gte("created_at", periodStart)
+      .in("status", ["sent", "delivered"]),
+    client
+      .from("operators")
+      .select("plan_id")
+      .eq("id", operatorId)
+      .maybeSingle(),
+  ]);
+
+  let limit = DEFAULT_SMS_LIMIT;
+  const planId = operatorResult.data?.plan_id ?? null;
+  if (planId) {
+    const { data: plan } = await client
+      .from("subscription_plans")
+      .select("monthly_sms_limit")
+      .eq("id", planId)
+      .maybeSingle();
+    if (plan) limit = plan.monthly_sms_limit;
+  }
+
+  return buildSmsUsage(countResult.count ?? 0, limit);
 }
 
 interface HashbackSendResponse {
@@ -111,11 +154,29 @@ export async function sendHashbackSms(
   const to = normalizeKenyanPhone(input.to);
   const senderId = input.senderId?.trim() || config.senderId;
 
+  const usage = await getOperatorMonthlySmsUsage(supabase, input.operatorId);
+  if (usage.used >= usage.limit) {
+    return {
+      success: false,
+      code: "SMS_QUOTA_EXCEEDED",
+      used: usage.used,
+      limit: usage.limit,
+      remaining: 0,
+      mode: config.mode,
+      to,
+      status: "failed",
+      providerMessageId: null,
+      error: `Monthly SMS limit reached (${usage.used}/${usage.limit}).`,
+      logId: null,
+    };
+  }
+
   let status: SmsLogRow["status"] = "queued";
   let providerMessageId: string | null = null;
   let error: string | null = null;
 
   if (config.mode === "sandbox") {
+    status = "sent";
     console.info("[hashback:sandbox] SMS payload", {
       to,
       senderId,
@@ -181,7 +242,7 @@ export async function sendHashbackSms(
   }
 
   return {
-    ok: error === null,
+    success: error === null,
     mode: config.mode,
     to,
     status,

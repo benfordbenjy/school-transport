@@ -10,6 +10,7 @@ interface PlanBody {
   maxChildren?: number;
   maxRoutes?: number;
   automatedSmsEnabled?: boolean;
+  monthlySmsLimit?: number;
   isActive?: boolean;
 }
 
@@ -56,6 +57,10 @@ export async function POST(request: Request) {
         max_children: Math.max(0, Math.round(Number(body.maxChildren ?? 5))),
         max_routes: Math.max(0, Math.round(Number(body.maxRoutes ?? 1))),
         automated_sms_enabled: Boolean(body.automatedSmsEnabled),
+        monthly_sms_limit: Math.max(
+          0,
+          Math.round(Number(body.monthlySmsLimit ?? 30)),
+        ),
         is_active: body.isActive ?? true,
       })
       .select("*")
@@ -105,6 +110,12 @@ export async function PATCH(request: Request) {
     }
     if (body.automatedSmsEnabled !== undefined) {
       updates.automated_sms_enabled = body.automatedSmsEnabled;
+    }
+    if (body.monthlySmsLimit !== undefined) {
+      updates.monthly_sms_limit = Math.max(
+        0,
+        Math.round(Number(body.monthlySmsLimit)),
+      );
     }
     if (body.isActive !== undefined) {
       updates.is_active = body.isActive;
