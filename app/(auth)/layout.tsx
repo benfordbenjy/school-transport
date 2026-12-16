@@ -3,7 +3,7 @@ import { Bus } from "lucide-react";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col items-center justify-center px-4 py-10">
+    <div className="flex min-h-full flex-1 flex-col items-center justify-center overflow-x-clip px-4 py-10">
       <div className="mb-6 flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-paid text-white">
           <Bus className="h-5 w-5" aria-hidden="true" />

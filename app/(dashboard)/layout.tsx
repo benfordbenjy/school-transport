@@ -14,7 +14,7 @@ export default function DashboardLayout({
   return (
     <OperatorProvider>
       <RealtimeWatcher />
-      <div className="min-h-full flex-1">
+      <div className="min-h-full flex-1 overflow-x-clip">
         <Sidebar />
         <div className="flex min-h-full flex-col md:pl-64">
           <MobileHeader />

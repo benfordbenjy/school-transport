@@ -340,8 +340,10 @@ export default function HomePage() {
                           : "text-muted hover:text-foreground",
                       )}
                     >
-                      <span>{formatPeriodLabel(entry.period)}</span>
-                      <span className="flex items-center gap-2">
+                      <span className="min-w-0 truncate">
+                        {formatPeriodLabel(entry.period)}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
                         {entry.paymentCount > 0 ? (
                           <span className="text-[10px] text-muted">
                             {entry.paymentCount}{" "}
