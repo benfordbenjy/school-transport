@@ -119,8 +119,7 @@ export function AssignPaymentModal({
             >
               {records.map((child) => (
                 <option key={child.id} value={child.id}>
-                  {child.fullName} · {child.parent.fullName} ·{" "}
-                  {formatKes(child.balanceKes)} due
+                  {child.fullName} · {formatKes(child.balanceKes)} due
                 </option>
               ))}
             </Select>

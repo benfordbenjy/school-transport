@@ -574,7 +574,7 @@ export function ChildrenView() {
               />
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
+              <div className="flex flex-wrap gap-1.5">
                 {statusFilters.map((filter) => (
                   <button
                     key={filter.value}

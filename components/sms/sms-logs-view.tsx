@@ -324,7 +324,7 @@ export function SmsLogsView() {
 
       {!isLoading && logs.length > 0 ? (
         <>
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
+          <div className="flex flex-wrap gap-1.5">
             {filters.map((item) => (
               <button
                 key={item.value}
