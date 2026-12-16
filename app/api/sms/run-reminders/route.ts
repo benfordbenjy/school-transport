@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { getOperatorAccess } from "@/lib/plan-server";
 import { runReminders, type ReminderRunResult } from "@/lib/reminder-engine";
 
 interface ReminderRunResponse extends ReminderRunResult {
@@ -62,6 +63,18 @@ async function handle(request: Request): Promise<Response> {
     return NextResponse.json(
       { error: "Operator profile not found." },
       { status: 404 },
+    );
+  }
+
+  const access = await getOperatorAccess(supabase, operator);
+  if (!access.automatedSmsEnabled) {
+    return NextResponse.json(
+      {
+        error: access.blocked
+          ? access.blockReason
+          : "Automated SMS is not included in your current plan. Upgrade to run reminders.",
+      },
+      { status: 403 },
     );
   }
 

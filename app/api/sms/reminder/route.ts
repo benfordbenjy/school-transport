@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getOperatorAccess } from "@/lib/plan-server";
 import { sendHashbackSms } from "@/lib/hashback";
 import { currentPeriod } from "@/lib/queries";
 import {
@@ -39,6 +40,18 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Operator profile not found." },
       { status: 404 },
+    );
+  }
+
+  const access = await getOperatorAccess(supabase, operator);
+  if (!access.automatedSmsEnabled) {
+    return NextResponse.json(
+      {
+        error: access.blocked
+          ? access.blockReason
+          : "Automated SMS is not included in your current plan. Upgrade to send reminders.",
+      },
+      { status: 403 },
     );
   }
 

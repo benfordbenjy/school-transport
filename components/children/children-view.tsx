@@ -23,6 +23,7 @@ import { formatDateTime, formatKes } from "@/lib/format";
 import { cn, initials } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { notifyPaymentsChanged } from "@/lib/events";
+import { resolvePlanAccess } from "@/lib/plan";
 import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import { useLiveVersion } from "@/lib/use-live-version";
 import {
@@ -38,6 +39,10 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
+import {
+  UpgradePrompt,
+  type UpgradePromptState,
+} from "@/components/ui/upgrade-prompt";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
 import { ChildModal } from "./child-modal";
@@ -67,9 +72,12 @@ function matchesStatus(status: PaymentStatus, filter: StatusFilter): boolean {
 export function ChildrenView() {
   const {
     operator,
+    plan,
     loading: operatorLoading,
     error: operatorError,
   } = useOperator();
+  const access = resolvePlanAccess(operator, plan);
+  const [upgrade, setUpgrade] = useState<UpgradePromptState | null>(null);
   const [records, setRecords] = useState<ChildRecord[]>([]);
   const [routeOptions, setRouteOptions] = useState<RouteRow[]>([]);
   const [parentOptions, setParentOptions] = useState<ParentRow[]>([]);
@@ -167,10 +175,35 @@ export function ChildrenView() {
     });
   }, [records, query, routeFilter, statusFilter]);
 
+  function openRegister() {
+    if (!operator) return;
+    if (access.blocked) {
+      setUpgrade({
+        title: "Account unavailable",
+        message:
+          access.blockReason ?? "Contact the platform admin to continue.",
+      });
+      return;
+    }
+    if (records.length >= access.maxChildren) {
+      setUpgrade({
+        title: "Plan limit reached",
+        message: `Your ${access.planName} plan allows ${access.maxChildren} children. Upgrade to register more.`,
+      });
+      return;
+    }
+    setChildModal({ open: true, child: null });
+  }
+
   async function handleSaveChild(record: ChildRecord) {
     if (!operator) throw new Error("Sign in to save children.");
     const supabase = createClient();
     const isEdit = records.some((item) => item.id === record.id);
+    if (!isEdit && records.length >= access.maxChildren) {
+      throw new Error(
+        `Your ${access.planName} plan allows ${access.maxChildren} children. Upgrade to add more.`,
+      );
+    }
     const parentExists = parentOptions.some(
       (parent) => parent.id === record.parent.id,
     );
@@ -440,10 +473,7 @@ export function ChildrenView() {
               <Upload className="h-4 w-4" />
               Import CSV
             </Button>
-            <Button
-              onClick={() => setChildModal({ open: true, child: null })}
-              disabled={!operator}
-            >
+            <Button onClick={openRegister} disabled={!operator}>
               <Plus className="h-4 w-4" />
               Register child
             </Button>
@@ -520,10 +550,7 @@ export function ChildrenView() {
             Register a child and their parent contact to start tracking fees,
             routes and SMS reminders for your shuttle.
           </p>
-          <Button
-            className="mt-4"
-            onClick={() => setChildModal({ open: true, child: null })}
-          >
+          <Button className="mt-4" onClick={openRegister}>
             <Plus className="h-4 w-4" />
             Register your first child
           </Button>
@@ -975,6 +1002,9 @@ export function ChildrenView() {
           child={requestChild}
           onClose={() => setRequestChild(null)}
         />
+      ) : null}
+      {upgrade ? (
+        <UpgradePrompt prompt={upgrade} onClose={() => setUpgrade(null)} />
       ) : null}
       {assignTarget ? (
         <AssignPaymentModal

@@ -189,6 +189,46 @@ export interface HashbackSettings {
   paymentReceipts: boolean;
 }
 
+export interface AdminOverview {
+  totalOperators: number;
+  activeAccounts: number;
+  trialAccounts: number;
+  expiredAccounts: number;
+  totalChildren: number;
+  totalSms: number;
+}
+
+export interface AdminOperatorSummary {
+  id: string;
+  businessName: string;
+  ownerName: string;
+  phone: string | null;
+  email: string;
+  planId: string | null;
+  planName: string | null;
+  status: "trial" | "active" | "past_due" | "suspended";
+  trialEndsAt: string | null;
+  childrenCount: number;
+  createdAt: string;
+}
+
+export interface AdminPlan {
+  id: string;
+  name: string;
+  priceKes: number;
+  billingInterval: string;
+  maxChildren: number;
+  maxRoutes: number;
+  automatedSmsEnabled: boolean;
+  isActive: boolean;
+}
+
+export type AdminOperatorAction =
+  | "change_plan"
+  | "extend_trial"
+  | "suspend"
+  | "activate";
+
 export type PickupChildStatus = "CLEARED" | "PARTIAL" | "OVERDUE";
 
 export interface PickupChild {

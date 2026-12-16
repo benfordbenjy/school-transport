@@ -26,6 +26,65 @@ alter table public.operators
 alter table public.operators
   add column if not exists expected_termly_kes numeric(12, 2) not null default 0;
 
+create table if not exists public.subscription_plans (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  price_kes numeric(12, 2) not null default 0,
+  billing_interval text not null default 'monthly'
+    check (billing_interval in ('monthly', 'termly', 'yearly')),
+  max_children integer not null default 5,
+  max_routes integer not null default 1,
+  automated_sms_enabled boolean not null default false,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+insert into public.subscription_plans
+  (name, price_kes, billing_interval, max_children, max_routes, automated_sms_enabled)
+values
+  ('Free Trial', 0, 'monthly', 5, 1, false),
+  ('Starter Shuttle', 1500, 'monthly', 30, 3, true),
+  ('Fleet Pro', 4500, 'monthly', 150, 10, true)
+on conflict (name) do nothing;
+
+create table if not exists public.platform_admins (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  email text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.operators
+  add column if not exists plan_id uuid references public.subscription_plans (id) on delete set null;
+alter table public.operators
+  add column if not exists subscription_status text not null default 'trial';
+alter table public.operators
+  add column if not exists trial_ends_at timestamptz;
+
+update public.operators
+  set plan_id = (select id from public.subscription_plans where name = 'Free Trial' limit 1)
+  where plan_id is null;
+
+update public.operators
+  set trial_ends_at = now() + interval '14 days'
+  where trial_ends_at is null and subscription_status = 'trial';
+
+alter table public.subscription_plans enable row level security;
+alter table public.platform_admins enable row level security;
+
+drop policy if exists subscription_plans_select_active on public.subscription_plans;
+create policy subscription_plans_select_active on public.subscription_plans
+for select to authenticated
+using (is_active);
+
+drop policy if exists platform_admins_select_self on public.platform_admins;
+create policy platform_admins_select_self on public.platform_admins
+for select to authenticated
+using (user_id = (select auth.uid()));
+
+revoke all on public.subscription_plans, public.platform_admins from anon;
+grant select on public.subscription_plans, public.platform_admins to authenticated;
+
 create table if not exists public.payment_methods (
   id uuid primary key default gen_random_uuid(),
   operator_id uuid not null references public.operators (id) on delete cascade,
@@ -298,6 +357,11 @@ create trigger reminder_rules_set_updated_at
 before update on public.reminder_rules
 for each row execute function public.set_updated_at();
 
+drop trigger if exists subscription_plans_set_updated_at on public.subscription_plans;
+create trigger subscription_plans_set_updated_at
+before update on public.subscription_plans
+for each row execute function public.set_updated_at();
+
 drop trigger if exists payment_requests_set_updated_at on public.payment_requests;
 create trigger payment_requests_set_updated_at
 before update on public.payment_requests
@@ -310,18 +374,45 @@ security definer
 set search_path = ''
 as $$
 begin
-  insert into public.operators (auth_user_id, business_name, owner_name, phone, email)
+  insert into public.operators (
+    auth_user_id, business_name, owner_name, phone, email,
+    plan_id, subscription_status, trial_ends_at
+  )
   values (
     new.id,
     coalesce(new.raw_user_meta_data ->> 'business_name', 'My Shuttle'),
     coalesce(new.raw_user_meta_data ->> 'owner_name', ''),
     new.raw_user_meta_data ->> 'phone',
-    coalesce(new.email, '')
+    coalesce(new.email, ''),
+    (select id from public.subscription_plans where name = 'Free Trial' limit 1),
+    'trial',
+    now() + interval '14 days'
   )
   on conflict (auth_user_id) do nothing;
   return new;
 end;
 $$;
+
+create or replace function public.protect_subscription_fields()
+returns trigger
+language plpgsql
+as $$
+begin
+  if (
+    new.plan_id is distinct from old.plan_id or
+    new.subscription_status is distinct from old.subscription_status or
+    new.trial_ends_at is distinct from old.trial_ends_at
+  ) and current_user not in ('service_role', 'postgres', 'supabase_admin') then
+    raise exception 'Subscription details can only be changed by the platform admin.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists operators_protect_subscription on public.operators;
+create trigger operators_protect_subscription
+before update on public.operators
+for each row execute function public.protect_subscription_fields();
 
 revoke all on function public.handle_new_operator() from public;
 

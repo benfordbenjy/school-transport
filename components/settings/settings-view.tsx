@@ -24,6 +24,11 @@ import { Field, Input } from "@/components/ui/field";
 import { SectionCard } from "@/components/ui/section-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
+import { resolvePlanAccess } from "@/lib/plan";
+import {
+  UpgradePrompt,
+  type UpgradePromptState,
+} from "@/components/ui/upgrade-prompt";
 import { CollectionTargetsCard } from "./collection-targets-card";
 import { DarajaCallbacksCard } from "./daraja-callbacks-card";
 import { PaymentMethodsCard } from "./payment-methods-card";
@@ -276,11 +281,17 @@ function RoutesCard({
   operator,
   routes,
   error,
+  maxRoutes,
+  blockedReason,
+  onUpgrade,
   onAdded,
 }: {
   operator: OperatorRow;
   routes: RouteRow[];
   error: string | null;
+  maxRoutes: number;
+  blockedReason: string | null;
+  onUpgrade: (prompt: UpgradePromptState) => void;
   onAdded: (message: string) => Promise<void>;
 }) {
   const [form, setForm] = useState<RouteFormState>(emptyRouteForm);
@@ -313,6 +324,17 @@ function RoutesCard({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (blockedReason) {
+      onUpgrade({ title: "Account unavailable", message: blockedReason });
+      return;
+    }
+    if (!form.id && routes.length >= maxRoutes) {
+      onUpgrade({
+        title: "Plan limit reached",
+        message: `Your plan allows ${maxRoutes} route${maxRoutes === 1 ? "" : "s"}. Upgrade to add more vehicles or routes.`,
+      });
+      return;
+    }
     setSaving(true);
     setFormError(null);
     try {
@@ -702,7 +724,10 @@ export function SettingsView({
   appOrigin: string;
   hasCallbackSecret: boolean;
 }) {
-  const { operator, loading, error: operatorError, refresh } = useOperator();
+  const { operator, plan, loading, error: operatorError, refresh } =
+    useOperator();
+  const access = resolvePlanAccess(operator, plan);
+  const [upgrade, setUpgrade] = useState<UpgradePromptState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [routes, setRoutes] = useState<RouteRow[]>([]);
 
@@ -803,6 +828,9 @@ export function SettingsView({
           operator={operator}
           routes={routes}
           error={routesError}
+          maxRoutes={access.maxRoutes}
+          blockedReason={access.blocked ? access.blockReason : null}
+          onUpgrade={setUpgrade}
           onAdded={async (message) => {
             setNotice(message);
             await reloadRoutes();
@@ -819,6 +847,10 @@ export function SettingsView({
       <HashbackCard operator={operator} onSaved={setNotice} />
 
       <ReminderRulesCard operatorId={operator.id} />
+
+      {upgrade ? (
+        <UpgradePrompt prompt={upgrade} onClose={() => setUpgrade(null)} />
+      ) : null}
     </div>
   );
 }

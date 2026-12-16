@@ -7,12 +7,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { OperatorRow } from "@/types/database";
+import type { OperatorRow, SubscriptionPlanRow } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import { getCurrentOperator } from "@/lib/queries";
 
 interface OperatorContextValue {
   operator: OperatorRow | null;
+  plan: SubscriptionPlanRow | null;
   loading: boolean;
   error: string | null;
   refresh: () => void;
@@ -22,6 +23,7 @@ const OperatorContext = createContext<OperatorContextValue | null>(null);
 
 export function OperatorProvider({ children }: { children: ReactNode }) {
   const [operator, setOperator] = useState<OperatorRow | null>(null);
+  const [plan, setPlan] = useState<SubscriptionPlanRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -33,8 +35,18 @@ export function OperatorProvider({ children }: { children: ReactNode }) {
       try {
         const supabase = createClient();
         const row = await getCurrentOperator(supabase);
+        let planRow: SubscriptionPlanRow | null = null;
+        if (row.plan_id) {
+          const { data } = await supabase
+            .from("subscription_plans")
+            .select("*")
+            .eq("id", row.plan_id)
+            .maybeSingle();
+          planRow = data;
+        }
         if (!cancelled) {
           setOperator(row);
+          setPlan(planRow);
           setError(null);
         }
       } catch (cause) {
@@ -60,6 +72,7 @@ export function OperatorProvider({ children }: { children: ReactNode }) {
     <OperatorContext.Provider
       value={{
         operator,
+        plan,
         loading,
         error,
         refresh: () => setVersion((current) => current + 1),

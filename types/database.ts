@@ -13,6 +13,12 @@ export type PaymentMethodKind = "paybill" | "till";
 
 export type BillingCycle = "monthly" | "termly";
 
+export type OperatorSubscriptionStatus =
+  | "trial"
+  | "active"
+  | "past_due"
+  | "suspended";
+
 export type ReminderTrigger =
   | "five_days_before"
   | "on_due_date"
@@ -39,10 +45,32 @@ export type OperatorRow = {
   sender_id: string | null;
   expected_monthly_kes: number;
   expected_termly_kes: number;
+  plan_id: string | null;
+  subscription_status: OperatorSubscriptionStatus;
+  trial_ends_at: string | null;
   overdue_reminders_enabled: boolean;
   payment_receipts_enabled: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export type SubscriptionPlanRow = {
+  id: string;
+  name: string;
+  price_kes: number;
+  billing_interval: string;
+  max_children: number;
+  max_routes: number;
+  automated_sms_enabled: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type PlatformAdminRow = {
+  user_id: string;
+  email: string;
+  created_at: string;
 }
 
 export type PaymentMethodRow = {
@@ -216,6 +244,9 @@ export interface Database {
           | "sender_id"
           | "expected_monthly_kes"
           | "expected_termly_kes"
+          | "plan_id"
+          | "subscription_status"
+          | "trial_ends_at"
           | "overdue_reminders_enabled"
           | "payment_receipts_enabled"
           | "created_at"
@@ -330,6 +361,21 @@ export interface Database {
           "id" | "enabled" | "template" | "created_at" | "updated_at"
         >;
         Update: Partial<ReminderRuleRow>;
+        Relationships: [];
+      };
+      subscription_plans: {
+        Row: SubscriptionPlanRow;
+        Insert: InsertOf<
+          SubscriptionPlanRow,
+          "id" | "billing_interval" | "created_at" | "updated_at"
+        >;
+        Update: Partial<SubscriptionPlanRow>;
+        Relationships: [];
+      };
+      platform_admins: {
+        Row: PlatformAdminRow;
+        Insert: InsertOf<PlatformAdminRow, "created_at">;
+        Update: Partial<PlatformAdminRow>;
         Relationships: [];
       };
       pickup_events: {

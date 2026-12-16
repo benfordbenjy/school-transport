@@ -1,0 +1,153 @@
+import { NextResponse } from "next/server";
+import { adminErrorResponse, requirePlatformAdmin } from "@/lib/admin";
+import type { AdminOperatorAction, AdminOperatorSummary } from "@/types";
+
+interface OperatorActionBody {
+  operatorId?: string;
+  action?: AdminOperatorAction;
+  planId?: string;
+  days?: number;
+}
+
+export async function GET() {
+  try {
+    const { admin } = await requirePlatformAdmin();
+    const [operatorsResult, plansResult, childrenResult] = await Promise.all([
+      admin.from("operators").select("*").order("created_at", {
+        ascending: false,
+      }),
+      admin.from("subscription_plans").select("id, name"),
+      admin.from("children").select("operator_id"),
+    ]);
+    if (operatorsResult.error) {
+      throw new Error(operatorsResult.error.message);
+    }
+
+    const planNameById = new Map(
+      (plansResult.data ?? []).map((plan) => [plan.id, plan.name]),
+    );
+    const childCounts = new Map<string, number>();
+    for (const child of childrenResult.data ?? []) {
+      childCounts.set(
+        child.operator_id,
+        (childCounts.get(child.operator_id) ?? 0) + 1,
+      );
+    }
+
+    const operators: AdminOperatorSummary[] = (operatorsResult.data ?? []).map(
+      (row) => ({
+        id: row.id,
+        businessName: row.business_name,
+        ownerName: row.owner_name,
+        phone: row.phone,
+        email: row.email,
+        planId: row.plan_id,
+        planName: row.plan_id ? (planNameById.get(row.plan_id) ?? null) : null,
+        status: row.subscription_status,
+        trialEndsAt: row.trial_ends_at,
+        childrenCount: childCounts.get(row.id) ?? 0,
+        createdAt: row.created_at,
+      }),
+    );
+
+    return NextResponse.json({ operators });
+  } catch (cause) {
+    return adminErrorResponse(cause);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const { admin } = await requirePlatformAdmin();
+    const body = (await request.json().catch(() => ({}))) as OperatorActionBody;
+    if (!body.operatorId || !body.action) {
+      return NextResponse.json(
+        { error: "operatorId and action are required." },
+        { status: 400 },
+      );
+    }
+
+    const { data: operator } = await admin
+      .from("operators")
+      .select("*")
+      .eq("id", body.operatorId)
+      .maybeSingle();
+    if (!operator) {
+      return NextResponse.json(
+        { error: "Operator not found." },
+        { status: 404 },
+      );
+    }
+
+    if (body.action === "change_plan") {
+      if (!body.planId) {
+        return NextResponse.json(
+          { error: "planId is required." },
+          { status: 400 },
+        );
+      }
+      const { data: plan } = await admin
+        .from("subscription_plans")
+        .select("id, name")
+        .eq("id", body.planId)
+        .maybeSingle();
+      if (!plan) {
+        return NextResponse.json(
+          { error: "Plan not found." },
+          { status: 404 },
+        );
+      }
+      const { error } = await admin
+        .from("operators")
+        .update({ plan_id: plan.id })
+        .eq("id", operator.id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({
+        ok: true,
+        message: `Plan changed to ${plan.name}.`,
+      });
+    }
+
+    if (body.action === "extend_trial") {
+      const days = Math.min(365, Math.max(1, Math.round(body.days ?? 14)));
+      const currentEnd = operator.trial_ends_at
+        ? new Date(operator.trial_ends_at).getTime()
+        : 0;
+      const base = Math.max(Date.now(), currentEnd);
+      const { error } = await admin
+        .from("operators")
+        .update({
+          subscription_status: "trial",
+          trial_ends_at: new Date(base + days * 86_400_000).toISOString(),
+        })
+        .eq("id", operator.id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({
+        ok: true,
+        message: `Trial extended by ${days} days.`,
+      });
+    }
+
+    if (body.action === "suspend") {
+      const { error } = await admin
+        .from("operators")
+        .update({ subscription_status: "suspended" })
+        .eq("id", operator.id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ ok: true, message: "Account suspended." });
+    }
+
+    if (body.action === "activate") {
+      const { error } = await admin
+        .from("operators")
+        .update({ subscription_status: "active" })
+        .eq("id", operator.id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ ok: true, message: "Account activated." });
+    }
+
+    return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+  } catch (cause) {
+    return adminErrorResponse(cause);
+  }
+}

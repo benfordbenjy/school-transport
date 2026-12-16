@@ -7,6 +7,7 @@ import type {
 } from "@/types/database";
 import { computeLedger, type LedgerPayment } from "@/lib/billing";
 import { sendHashbackSms } from "@/lib/hashback";
+import { resolvePlanAccess } from "@/lib/plan";
 import {
   DEFAULT_REMINDER_TEMPLATES,
   buildPaymentInstructions,
@@ -65,6 +66,7 @@ export async function runReminders(
     rulesResult,
     paymentsResult,
     logsResult,
+    plansResult,
   ] = await Promise.all([
     client.from("parents").select("*").in("id", parentIds),
     client.from("operators").select("*").in("id", operatorIds),
@@ -79,6 +81,7 @@ export async function runReminders(
       .select("child_id")
       .eq("kind", "overdue_reminder")
       .gte("created_at", todayStart),
+    client.from("subscription_plans").select("*"),
   ]);
 
   for (const outcome of [
@@ -88,6 +91,7 @@ export async function runReminders(
     rulesResult,
     paymentsResult,
     logsResult,
+    plansResult,
   ]) {
     if (outcome.error) throw new Error(outcome.error.message);
   }
@@ -97,6 +101,9 @@ export async function runReminders(
   );
   const operatorById = new Map(
     (operatorsResult.data ?? []).map((row) => [row.id, row]),
+  );
+  const planById = new Map(
+    (plansResult.data ?? []).map((plan) => [plan.id, plan]),
   );
 
   const methodsByOperator = new Map<string, PaymentMethodRow[]>();
@@ -194,6 +201,25 @@ export async function runReminders(
         trigger,
         status: "failed",
         reason: "Missing parent or operator record",
+      });
+      continue;
+    }
+
+    const access = resolvePlanAccess(
+      operator,
+      operator.plan_id ? (planById.get(operator.plan_id) ?? null) : null,
+      now,
+    );
+    if (access.blocked || !access.automatedSmsEnabled) {
+      result.skipped++;
+      result.details.push({
+        childId: child.id,
+        childName: child.full_name,
+        trigger,
+        status: "skipped",
+        reason: access.blocked
+          ? (access.blockReason ?? "Account blocked")
+          : "Automated SMS not included in plan",
       });
       continue;
     }
