@@ -27,6 +27,7 @@ function PlanEditor({
     automatedSmsEnabled: plan.automated_sms_enabled,
     monthlySmsLimit: String(plan.monthly_sms_limit),
     isActive: plan.is_active,
+    isDefault: plan.is_default,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +50,7 @@ function PlanEditor({
           monthlySmsLimit: Number(draft.monthlySmsLimit),
           automatedSmsEnabled: draft.automatedSmsEnabled,
           isActive: draft.isActive,
+          isDefault: draft.isDefault,
         }),
       });
       const payload = (await response.json().catch(() => null)) as {
@@ -81,9 +83,12 @@ function PlanEditor({
             {formatKes(plan.price_kes)} / {plan.billing_interval}
           </p>
         </div>
-        <Badge tone={plan.is_active ? "paid" : "neutral"}>
-          {plan.is_active ? "Active" : "Inactive"}
-        </Badge>
+        <div className="flex items-center gap-1.5">
+          {plan.is_default ? <Badge tone="due">Default</Badge> : null}
+          <Badge tone={plan.is_active ? "paid" : "neutral"}>
+            {plan.is_active ? "Active" : "Inactive"}
+          </Badge>
+        </div>
       </div>
 
       <div className="space-y-3 px-4 py-4">
@@ -216,6 +221,20 @@ function PlanEditor({
               className="h-4 w-4 rounded border-line accent-paid"
             />
             Plan is active
+          </label>
+          <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+            <input
+              type="checkbox"
+              checked={draft.isDefault}
+              onChange={(event) =>
+                setDraft((previous) => ({
+                  ...previous,
+                  isDefault: event.target.checked,
+                }))
+              }
+              className="h-4 w-4 rounded border-line accent-paid"
+            />
+            Default plan on sign-up
           </label>
         </div>
         <div className="flex justify-end">

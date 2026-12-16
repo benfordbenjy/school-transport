@@ -234,6 +234,7 @@ export interface AdminPlan {
   automatedSmsEnabled: boolean;
   monthlySmsLimit: number;
   isActive: boolean;
+  isDefault: boolean;
 }
 
 export type AdminOperatorAction =

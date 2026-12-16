@@ -12,6 +12,7 @@ interface PlanBody {
   automatedSmsEnabled?: boolean;
   monthlySmsLimit?: number;
   isActive?: boolean;
+  isDefault?: boolean;
 }
 
 const VALID_INTERVALS = ["monthly", "termly", "yearly"];
@@ -48,6 +49,14 @@ export async function POST(request: Request) {
       );
     }
 
+    if (body.isDefault) {
+      const { error: clearError } = await admin
+        .from("subscription_plans")
+        .update({ is_default: false })
+        .eq("is_default", true);
+      if (clearError) throw new Error(clearError.message);
+    }
+
     const { data, error } = await admin
       .from("subscription_plans")
       .insert({
@@ -62,6 +71,7 @@ export async function POST(request: Request) {
           Math.round(Number(body.monthlySmsLimit ?? 30)),
         ),
         is_active: body.isActive ?? true,
+        is_default: body.isDefault ?? false,
       })
       .select("*")
       .single();
@@ -119,6 +129,16 @@ export async function PATCH(request: Request) {
     }
     if (body.isActive !== undefined) {
       updates.is_active = body.isActive;
+    }
+    if (body.isDefault !== undefined) {
+      if (body.isDefault) {
+        const { error: clearError } = await admin
+          .from("subscription_plans")
+          .update({ is_default: false })
+          .eq("is_default", true);
+        if (clearError) throw new Error(clearError.message);
+      }
+      updates.is_default = body.isDefault;
     }
 
     const { data, error } = await admin

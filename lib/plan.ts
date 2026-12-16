@@ -4,8 +4,7 @@ export type EffectiveSubscriptionStatus =
   | "trial"
   | "active"
   | "past_due"
-  | "suspended"
-  | "trial_expired";
+  | "suspended";
 
 export interface PlanAccess {
   planName: string;
@@ -29,13 +28,15 @@ export function resolvePlanAccess(
     Boolean(trialEndsAt) &&
     new Date(trialEndsAt as string).getTime() <= now.getTime();
   const status: EffectiveSubscriptionStatus = trialExpired
-    ? "trial_expired"
+    ? "past_due"
     : rawStatus;
-  const blocked = status === "suspended" || status === "trial_expired";
+  const blocked = status === "suspended" || status === "past_due";
   const blockReason = blocked
     ? status === "suspended"
       ? "Your account is suspended. Contact the platform admin to reactivate it."
-      : "Your free trial has ended. Contact the platform admin to choose a plan."
+      : trialExpired
+        ? "Your free trial has ended. Choose a plan on the Plans & Billing page to continue."
+        : "Your subscription is past due. Choose a plan on the Plans & Billing page to continue."
     : null;
 
   return {

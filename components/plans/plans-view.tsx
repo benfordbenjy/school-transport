@@ -181,16 +181,18 @@ export function PlansView() {
   const trialDays = operator
     ? trialDaysLeft(operator.trial_ends_at)
     : null;
+  const trialEnded =
+    access.status === "past_due" && operator?.subscription_status === "trial";
   const statusLabel =
     access.status === "active"
       ? "Active"
       : access.status === "trial"
         ? `Trial${trialDays !== null ? ` · ${trialDays} days left` : ""}`
-        : access.status === "trial_expired"
-          ? "Trial ended"
-          : access.status === "past_due"
-            ? "Past due"
-            : "Suspended";
+        : access.status === "past_due"
+          ? trialEnded
+            ? "Trial ended"
+            : "Past due"
+          : "Suspended";
   const statusTone =
     access.status === "active"
       ? "paid"

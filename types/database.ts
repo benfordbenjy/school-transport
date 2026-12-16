@@ -66,6 +66,7 @@ export type SubscriptionPlanRow = {
   automated_sms_enabled: boolean;
   monthly_sms_limit: number;
   is_active: boolean;
+  is_default: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -372,7 +373,7 @@ export interface Database {
         Row: SubscriptionPlanRow;
         Insert: InsertOf<
           SubscriptionPlanRow,
-          "id" | "billing_interval" | "created_at" | "updated_at"
+          "id" | "billing_interval" | "is_default" | "created_at" | "updated_at"
         >;
         Update: Partial<SubscriptionPlanRow>;
         Relationships: [];

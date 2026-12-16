@@ -37,20 +37,32 @@ create table if not exists public.subscription_plans (
   automated_sms_enabled boolean not null default false,
   monthly_sms_limit integer not null default 30,
   is_active boolean not null default true,
+  is_default boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 alter table public.subscription_plans
   add column if not exists monthly_sms_limit integer not null default 30;
+alter table public.subscription_plans
+  add column if not exists is_default boolean not null default false;
 
 insert into public.subscription_plans
-  (name, price_kes, billing_interval, max_children, max_routes, automated_sms_enabled, monthly_sms_limit)
+  (name, price_kes, billing_interval, max_children, max_routes, automated_sms_enabled, monthly_sms_limit, is_default)
 values
-  ('Free Trial', 0, 'monthly', 5, 1, false, 30),
-  ('Starter Shuttle', 1500, 'monthly', 30, 3, true, 400),
-  ('Fleet Pro', 4500, 'monthly', 150, 10, true, 2000)
+  ('Free Trial', 0, 'monthly', 5, 1, false, 30, true),
+  ('Starter Shuttle', 1500, 'monthly', 30, 3, true, 400, false),
+  ('Fleet Pro', 4500, 'monthly', 150, 10, true, 2000, false)
 on conflict (name) do nothing;
+
+update public.subscription_plans
+  set is_default = true
+  where name = 'Free Trial'
+    and not exists (select 1 from public.subscription_plans where is_default);
+
+create unique index if not exists subscription_plans_one_default_idx
+  on public.subscription_plans (is_default)
+  where is_default;
 
 create table if not exists public.platform_admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -70,12 +82,54 @@ alter table public.operators
   add column if not exists upgrade_requested_at timestamptz;
 
 update public.operators
-  set plan_id = (select id from public.subscription_plans where name = 'Free Trial' limit 1)
+  set plan_id = (
+    select id from public.subscription_plans
+    where is_active
+    order by is_default desc, price_kes asc
+    limit 1
+  )
   where plan_id is null;
 
 update public.operators
   set trial_ends_at = now() + interval '14 days'
   where trial_ends_at is null and subscription_status = 'trial';
+
+create or replace function public.assign_default_plan_to_operator()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  default_plan_id uuid;
+begin
+  if new.plan_id is null then
+    select id into default_plan_id
+    from public.subscription_plans
+    where is_active and is_default
+    order by price_kes asc
+    limit 1;
+
+    if default_plan_id is null then
+      select id into default_plan_id
+      from public.subscription_plans
+      where is_active
+      order by price_kes asc
+      limit 1;
+    end if;
+
+    new.plan_id := default_plan_id;
+    new.subscription_status := 'trial';
+    new.trial_ends_at := now() + interval '14 days';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists operators_assign_default_plan on public.operators;
+create trigger operators_assign_default_plan
+before insert on public.operators
+for each row execute function public.assign_default_plan_to_operator();
 
 alter table public.subscription_plans enable row level security;
 alter table public.platform_admins enable row level security;
