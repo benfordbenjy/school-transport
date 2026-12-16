@@ -96,14 +96,18 @@ function cyclePrice(
   plan: SubscriptionPlanRow,
   cycle: PaidBillingCycle,
 ): number {
-  return cycle === "monthly" ? plan.monthly_price_kes : plan.termly_price_kes;
+  return cycle === "monthly"
+    ? (plan.monthly_price_kes ?? 0)
+    : (plan.termly_price_kes ?? 0);
 }
 
 function cycleLabel(
   plan: SubscriptionPlanRow,
   cycle: PaidBillingCycle,
 ): string {
-  return cycle === "monthly" ? "/ month" : `/${plan.term_duration_days}-day term`;
+  return cycle === "monthly"
+    ? "/ month"
+    : `/${plan.term_duration_days ?? 100}-day term`;
 }
 
 function termSavings(plan: SubscriptionPlanRow): number {

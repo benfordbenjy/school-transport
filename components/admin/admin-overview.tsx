@@ -148,9 +148,9 @@ export function AdminOverviewView() {
       plansData.plans.map((plan) => ({
         id: plan.id,
         name: plan.name,
-        priceKes: plan.monthly_price_kes,
+        priceKes: plan.monthly_price_kes ?? 0,
         billingInterval: plan.billing_interval,
-        termDurationDays: plan.term_duration_days,
+        termDurationDays: plan.term_duration_days ?? 100,
       })),
     );
   }, []);
@@ -529,10 +529,11 @@ export function AdminOverviewView() {
                     <p className="text-foreground">
                       {operator.planName ?? "No plan"}
                     </p>
-                    <p className="text-xs text-muted">
+                    <p className="text-xs text-muted capitalize">
+                      {operator.billingCycle} ·{" "}
                       {operator.subscriptionExpiresAt
-                        ? `Expires ${formatDateTime(operator.subscriptionExpiresAt)} · ${operator.daysRemaining}d left`
-                        : "No expiry set"}
+                        ? `expires ${formatDateTime(operator.subscriptionExpiresAt)} · ${operator.daysRemaining}d left`
+                        : "no expiry set"}
                     </p>
                     {operator.upgradePlanName ? (
                       <Badge tone="due" className="mt-1">
@@ -541,12 +542,7 @@ export function AdminOverviewView() {
                     ) : null}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-1">
-                      <StatusBadge status={operator.status} />
-                      <Badge tone="neutral" className="capitalize">
-                        {operator.billingCycle}
-                      </Badge>
-                    </div>
+                    <StatusBadge status={operator.status} />
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-foreground">
                     {operator.childrenCount}

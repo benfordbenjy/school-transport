@@ -20,9 +20,9 @@ function PlanEditor({
 }) {
   const [draft, setDraft] = useState({
     name: plan.name,
-    priceKes: String(plan.monthly_price_kes),
-    termlyPriceKes: String(plan.termly_price_kes),
-    termDurationDays: String(plan.term_duration_days),
+    priceKes: String(plan.monthly_price_kes ?? 0),
+    termlyPriceKes: String(plan.termly_price_kes ?? 0),
+    termDurationDays: String(plan.term_duration_days ?? 100),
     billingInterval: plan.billing_interval,
     maxChildren: String(plan.max_children),
     maxRoutes: String(plan.max_routes),
@@ -85,8 +85,9 @@ function PlanEditor({
         <div>
           <p className="text-sm font-semibold text-foreground">{plan.name}</p>
           <p className="text-xs text-muted">
-            {formatKes(plan.monthly_price_kes)} / month ·{" "}
-            {formatKes(plan.termly_price_kes)} / {plan.term_duration_days}-day term
+            {formatKes(plan.monthly_price_kes ?? 0)} / month ·{" "}
+            {formatKes(plan.termly_price_kes ?? 0)} /{" "}
+            {plan.term_duration_days ?? 100}-day term
           </p>
         </div>
         <div className="flex items-center gap-1.5">
