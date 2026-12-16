@@ -353,6 +353,27 @@ create index if not exists payment_requests_operator_idx
 create index if not exists payment_requests_child_idx
   on public.payment_requests (child_id);
 
+create table if not exists public.plan_payment_requests (
+  id uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references public.operators (id) on delete cascade,
+  plan_id uuid not null references public.subscription_plans (id) on delete cascade,
+  checkout_request_id text unique,
+  merchant_request_id text,
+  amount_kes numeric(12, 2) not null check (amount_kes > 0),
+  phone text not null,
+  status text not null default 'pending'
+    check (status in ('pending', 'success', 'failed', 'cancelled', 'timeout')),
+  result_code integer,
+  result_desc text,
+  mpesa_receipt text,
+  paid_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists plan_payment_requests_operator_idx
+  on public.plan_payment_requests (operator_id, created_at desc);
+
 create table if not exists public.mpesa_transactions (
   id uuid primary key default gen_random_uuid(),
   operator_id uuid references public.operators (id) on delete set null,
@@ -429,6 +450,11 @@ create trigger payment_requests_set_updated_at
 before update on public.payment_requests
 for each row execute function public.set_updated_at();
 
+drop trigger if exists plan_payment_requests_set_updated_at on public.plan_payment_requests;
+create trigger plan_payment_requests_set_updated_at
+before update on public.plan_payment_requests
+for each row execute function public.set_updated_at();
+
 create or replace function public.handle_new_operator()
 returns trigger
 language plpgsql
@@ -493,6 +519,7 @@ alter table public.sms_logs enable row level security;
 alter table public.reminder_rules enable row level security;
 alter table public.pickup_events enable row level security;
 alter table public.payment_requests enable row level security;
+alter table public.plan_payment_requests enable row level security;
 alter table public.mpesa_transactions enable row level security;
 
 drop policy if exists operators_select_own on public.operators;
@@ -700,6 +727,16 @@ create policy payment_requests_delete_own on public.payment_requests
 for delete to authenticated
 using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
 
+drop policy if exists plan_payment_requests_select_own on public.plan_payment_requests;
+create policy plan_payment_requests_select_own on public.plan_payment_requests
+for select to authenticated
+using (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
+drop policy if exists plan_payment_requests_insert_own on public.plan_payment_requests;
+create policy plan_payment_requests_insert_own on public.plan_payment_requests
+for insert to authenticated
+with check (operator_id = (select id from public.operators where auth_user_id = (select auth.uid())));
+
 drop policy if exists mpesa_transactions_select_own on public.mpesa_transactions;
 create policy mpesa_transactions_select_own on public.mpesa_transactions
 for select to authenticated
@@ -723,6 +760,7 @@ revoke all on
   public.reminder_rules,
   public.pickup_events,
   public.payment_requests,
+  public.plan_payment_requests,
   public.mpesa_transactions
 from anon;
 
@@ -740,6 +778,7 @@ grant select, insert, update, delete on
 to authenticated;
 
 grant select, delete on public.mpesa_transactions to authenticated;
+grant select, insert on public.plan_payment_requests to authenticated;
 
 do $$
 declare

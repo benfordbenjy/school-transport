@@ -201,6 +201,30 @@ export type PaymentRequestRow = {
   updated_at: string;
 }
 
+export type PlanPaymentRequestStatus =
+  | "pending"
+  | "success"
+  | "failed"
+  | "cancelled"
+  | "timeout";
+
+export type PlanPaymentRequestRow = {
+  id: string;
+  operator_id: string;
+  plan_id: string;
+  checkout_request_id: string | null;
+  merchant_request_id: string | null;
+  amount_kes: number;
+  phone: string;
+  status: PlanPaymentRequestStatus;
+  result_code: number | null;
+  result_desc: string | null;
+  mpesa_receipt: string | null;
+  paid_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type MpesaTransactionRow = {
   id: string;
   operator_id: string | null;
@@ -412,6 +436,24 @@ export interface Database {
           | "updated_at"
         >;
         Update: Partial<PaymentRequestRow>;
+        Relationships: [];
+      };
+      plan_payment_requests: {
+        Row: PlanPaymentRequestRow;
+        Insert: InsertOf<
+          PlanPaymentRequestRow,
+          | "id"
+          | "checkout_request_id"
+          | "merchant_request_id"
+          | "status"
+          | "result_code"
+          | "result_desc"
+          | "mpesa_receipt"
+          | "paid_at"
+          | "created_at"
+          | "updated_at"
+        >;
+        Update: Partial<PlanPaymentRequestRow>;
         Relationships: [];
       };
       mpesa_transactions: {

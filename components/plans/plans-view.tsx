@@ -9,7 +9,10 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import type { SubscriptionPlanRow } from "@/types/database";
+import type {
+  PlanPaymentRequestStatus,
+  SubscriptionPlanRow,
+} from "@/types/database";
 import { formatKes } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { startOfUtcMonth } from "@/lib/sms-usage";
@@ -19,6 +22,7 @@ import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import { useLiveVersion } from "@/lib/use-live-version";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -27,6 +31,28 @@ interface UsageCounts {
   routes: number;
   smsUsed: number;
 }
+
+interface CheckoutState {
+  requestId: string;
+  planName: string;
+  amountKes: number;
+  phone: string;
+  customerMessage: string;
+  status: PlanPaymentRequestStatus;
+  receipt: string | null;
+  resultDesc: string | null;
+}
+
+const checkoutStatusCopy: Record<
+  PlanPaymentRequestStatus,
+  { label: string; className: string }
+> = {
+  pending: { label: "Waiting for PIN", className: "text-due" },
+  success: { label: "Paid", className: "text-paid" },
+  failed: { label: "Failed", className: "text-overdue" },
+  cancelled: { label: "Cancelled", className: "text-due" },
+  timeout: { label: "Timed out", className: "text-due" },
+};
 
 function LimitMeter({
   label,
@@ -90,6 +116,9 @@ export function PlansView() {
   const [selectedPlan, setSelectedPlan] =
     useState<SubscriptionPlanRow | null>(null);
   const [requesting, setRequesting] = useState(false);
+  const [payPhone, setPayPhone] = useState("");
+  const [paying, setPaying] = useState(false);
+  const [checkout, setCheckout] = useState<CheckoutState | null>(null);
 
   useAutoDismiss(notice, () => setNotice(null));
 
@@ -148,6 +177,85 @@ export function PlansView() {
       cancelled = true;
     };
   }, [operator, liveVersion]);
+
+  const checkoutId = checkout?.requestId;
+  const checkoutStatus = checkout?.status;
+
+  useEffect(() => {
+    if (!checkoutId || checkoutStatus !== "pending") return;
+    const supabase = createClient();
+    const interval = window.setInterval(async () => {
+      const { data } = await supabase
+        .from("plan_payment_requests")
+        .select("status, mpesa_receipt, result_desc")
+        .eq("id", checkoutId)
+        .maybeSingle();
+      if (!data) return;
+      setCheckout((previous) =>
+        previous
+          ? {
+              ...previous,
+              status: data.status,
+              receipt: data.mpesa_receipt,
+              resultDesc: data.result_desc,
+            }
+          : previous,
+      );
+      if (data.status === "success") refresh();
+    }, 4000);
+    return () => window.clearInterval(interval);
+  }, [checkoutId, checkoutStatus, refresh]);
+
+  function openPlan(tier: SubscriptionPlanRow) {
+    setSelectedPlan(tier);
+    setCheckout(null);
+    setPayPhone(operator?.phone ?? "");
+  }
+
+  async function handlePay() {
+    if (!selectedPlan || !operator) return;
+    setPaying(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/plans/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: selectedPlan.id, phone: payPhone }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        requestId?: string;
+        planName?: string;
+        amountKes?: number;
+        phone?: string;
+        customerMessage?: string;
+        error?: string;
+      } | null;
+      if (!response.ok || !payload?.requestId) {
+        throw new Error(
+          payload?.error ?? `Request failed (${response.status}).`,
+        );
+      }
+      setCheckout({
+        requestId: payload.requestId,
+        planName: payload.planName ?? selectedPlan.name,
+        amountKes: payload.amountKes ?? selectedPlan.price_kes,
+        phone: payload.phone ?? payPhone,
+        customerMessage:
+          payload.customerMessage ?? "Check your phone for the prompt.",
+        status: "pending",
+        receipt: null,
+        resultDesc: null,
+      });
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not send the M-Pesa prompt.",
+      );
+    } finally {
+      setPaying(false);
+    }
+  }
 
   async function handleRequestUpgrade() {
     if (!operator || !selectedPlan) return;
@@ -370,7 +478,7 @@ export function PlansView() {
                         <Button
                           className="mt-4 w-full"
                           variant={requested ? "secondary" : "primary"}
-                          onClick={() => setSelectedPlan(tier)}
+                          onClick={() => openPlan(tier)}
                           disabled={requested}
                         >
                           {requested
@@ -415,26 +523,110 @@ export function PlansView() {
                 </li>
               </ul>
             </div>
-            <p className="text-xs leading-5 text-muted">
-              Submitting sends a request to the platform admin. Your plan
-              changes once they confirm it - nothing is charged from this
-              screen.
-            </p>
-            <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-              <Button
-                variant="secondary"
-                onClick={() => setSelectedPlan(null)}
-                disabled={requesting}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={() => void handleRequestUpgrade()}
-                disabled={requesting}
-              >
-                {requesting ? "Sending request..." : "Request upgrade"}
-              </Button>
-            </div>
+            {selectedPlan.price_kes > 0 ? (
+              <>
+                {checkout ? (
+                  <div className="rounded-md border border-line p-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-foreground">
+                        M-Pesa payment
+                      </p>
+                      <span
+                        className={
+                          checkoutStatusCopy[checkout.status].className
+                        }
+                      >
+                        {checkoutStatusCopy[checkout.status].label}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-muted">
+                      {checkout.phone} · {formatKes(checkout.amountKes)}
+                    </p>
+                    {checkout.status === "pending" ? (
+                      <p className="mt-2 leading-5 text-muted">
+                        {checkout.customerMessage}
+                      </p>
+                    ) : null}
+                    {checkout.status === "success" ? (
+                      <p className="mt-2 text-paid">
+                        Payment received - your plan is now active.
+                      </p>
+                    ) : null}
+                    {checkout.receipt ? (
+                      <p className="mt-1 font-mono text-muted">
+                        {checkout.receipt}
+                      </p>
+                    ) : null}
+                    {checkout.resultDesc &&
+                    checkout.status !== "pending" &&
+                    checkout.status !== "success" ? (
+                      <p className="mt-2 leading-5 text-muted">
+                        {checkout.resultDesc}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <Field
+                    label="M-Pesa phone"
+                    htmlFor="checkout-phone"
+                    hint="The prompt is sent to this number."
+                  >
+                    <Input
+                      id="checkout-phone"
+                      type="tel"
+                      value={payPhone}
+                      onChange={(event) => setPayPhone(event.target.value)}
+                      placeholder="2547..."
+                    />
+                  </Field>
+                )}
+                <p className="text-xs leading-5 text-muted">
+                  Paying sends an M-Pesa prompt to your phone. Your plan
+                  activates automatically once you approve it.
+                </p>
+                <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+                  <Button
+                    variant="secondary"
+                    onClick={() => setSelectedPlan(null)}
+                    disabled={paying}
+                  >
+                    Close
+                  </Button>
+                  {!checkout ? (
+                    <Button
+                      onClick={() => void handlePay()}
+                      disabled={paying || !payPhone.trim()}
+                    >
+                      {paying
+                        ? "Sending prompt..."
+                        : `Pay ${formatKes(selectedPlan.price_kes)} with M-Pesa`}
+                    </Button>
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-xs leading-5 text-muted">
+                  Submitting sends a request to the platform admin. Your plan
+                  changes once they confirm it.
+                </p>
+                <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+                  <Button
+                    variant="secondary"
+                    onClick={() => setSelectedPlan(null)}
+                    disabled={requesting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => void handleRequestUpgrade()}
+                    disabled={requesting}
+                  >
+                    {requesting ? "Sending request..." : "Request upgrade"}
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         </Modal>
       ) : null}
