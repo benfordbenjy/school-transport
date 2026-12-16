@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Baby,
@@ -114,7 +114,7 @@ export function AdminOverviewView() {
 
   useAutoDismiss(notice, () => setNotice(null));
 
-  async function load() {
+  const load = useCallback(async () => {
     const [overviewResponse, operatorsResponse, plansResponse] =
       await Promise.all([
         fetch("/api/admin/overview"),
@@ -151,7 +151,7 @@ export function AdminOverviewView() {
         billingInterval: plan.billing_interval,
       })),
     );
-  }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -171,10 +171,21 @@ export function AdminOverviewView() {
       }
     }
     void run();
+
+    const refresh = () => {
+      void load().catch((cause) =>
+        console.error("Admin refresh failed", cause),
+      );
+    };
+    const interval = window.setInterval(refresh, 5000);
+    window.addEventListener("focus", refresh);
+
     return () => {
       cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
     };
-  }, []);
+  }, [load]);
 
   async function runAction(
     operatorId: string,
