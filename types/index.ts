@@ -216,6 +216,9 @@ export interface AdminOperatorSummary {
   planName: string | null;
   status: "trial" | "active" | "past_due" | "suspended";
   trialEndsAt: string | null;
+  billingCycle: "trial" | "monthly" | "termly";
+  subscriptionExpiresAt: string | null;
+  daysRemaining: number;
   childrenCount: number;
   smsUsed: number;
   smsLimit: number;
@@ -233,6 +236,9 @@ export interface AdminPlan {
   maxRoutes: number;
   automatedSmsEnabled: boolean;
   monthlySmsLimit: number;
+  monthlyPriceKes: number;
+  termlyPriceKes: number;
+  termDurationDays: number;
   isActive: boolean;
   isDefault: boolean;
 }
@@ -241,7 +247,10 @@ export type AdminOperatorAction =
   | "change_plan"
   | "extend_trial"
   | "suspend"
-  | "activate";
+  | "activate"
+  | "activate_monthly"
+  | "activate_termly"
+  | "set_expiry";
 
 export type PickupChildStatus = "CLEARED" | "PARTIAL" | "OVERDUE";
 

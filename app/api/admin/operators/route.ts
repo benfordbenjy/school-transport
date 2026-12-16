@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { adminErrorResponse, requirePlatformAdmin } from "@/lib/admin-auth";
 import { DEFAULT_SMS_LIMIT, startOfUtcMonth } from "@/lib/sms-usage";
+import {
+  expiryWithExtension,
+  getOperatorSubscriptionState,
+} from "@/lib/subscription";
 import type { AdminOperatorAction, AdminOperatorSummary } from "@/types";
 
 interface OperatorActionBody {
@@ -9,6 +13,7 @@ interface OperatorActionBody {
   planId?: string;
   days?: number;
   trialEndsAt?: string;
+  expiresAt?: string;
 }
 
 export async function GET() {
@@ -63,6 +68,9 @@ export async function GET() {
         planName: row.plan_id ? (planNameById.get(row.plan_id) ?? null) : null,
         status: row.subscription_status,
         trialEndsAt: row.trial_ends_at,
+        billingCycle: row.billing_cycle,
+        subscriptionExpiresAt: row.subscription_expires_at,
+        daysRemaining: getOperatorSubscriptionState(row).daysRemaining,
         childrenCount: childCounts.get(row.id) ?? 0,
         smsUsed: smsUsage.get(row.id) ?? 0,
         smsLimit:
@@ -163,6 +171,84 @@ export async function POST(request: Request) {
         .eq("id", operator.id);
       if (error) throw new Error(error.message);
       return NextResponse.json({ ok: true, message });
+    }
+
+    if (
+      body.action === "activate_monthly" ||
+      body.action === "activate_termly"
+    ) {
+      let days = 30;
+      if (body.action === "activate_termly") {
+        days = 100;
+        if (operator.plan_id) {
+          const { data: planRow } = await admin
+            .from("subscription_plans")
+            .select("term_duration_days")
+            .eq("id", operator.plan_id)
+            .maybeSingle();
+          if (planRow) days = planRow.term_duration_days;
+        }
+      }
+      const nextEnd = expiryWithExtension(
+        operator.subscription_expires_at ?? operator.trial_ends_at,
+        days,
+      );
+      const { error } = await admin
+        .from("operators")
+        .update({
+          billing_cycle:
+            body.action === "activate_monthly" ? "monthly" : "termly",
+          subscription_status: "active",
+          subscription_expires_at: nextEnd.toISOString(),
+          trial_ends_at: null,
+        })
+        .eq("id", operator.id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({
+        ok: true,
+        message: `Activated ${body.action === "activate_monthly" ? "monthly" : "termly"} until ${nextEnd.toISOString().slice(0, 10)} (+${days} days).`,
+      });
+    }
+
+    if (body.action === "set_expiry") {
+      if (!body.expiresAt) {
+        return NextResponse.json(
+          { error: "expiresAt is required." },
+          { status: 400 },
+        );
+      }
+      const requested = new Date(body.expiresAt);
+      if (Number.isNaN(requested.getTime())) {
+        return NextResponse.json(
+          { error: "expiresAt is not a valid date." },
+          { status: 400 },
+        );
+      }
+      const current = operator.subscription_expires_at ?? operator.trial_ends_at;
+      const base = Math.max(
+        Date.now(),
+        current ? new Date(current).getTime() : 0,
+      );
+      if (requested.getTime() <= base) {
+        return NextResponse.json(
+          {
+            error: `Choose a date after the current expiry (${new Date(base).toISOString().slice(0, 10)}).`,
+          },
+          { status: 400 },
+        );
+      }
+      const { error } = await admin
+        .from("operators")
+        .update({
+          subscription_status: "active",
+          subscription_expires_at: requested.toISOString(),
+        })
+        .eq("id", operator.id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({
+        ok: true,
+        message: `Expiry set to ${requested.toISOString().slice(0, 10)}.`,
+      });
     }
 
     if (body.action === "suspend") {

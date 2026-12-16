@@ -281,7 +281,7 @@ export async function runReminders(
         message,
         senderId: operator.sender_id,
       });
-      if (sendResult.code === "SMS_QUOTA_EXCEEDED") {
+      if (sendResult.code) {
         quotaExhausted.add(child.operator_id);
         result.skipped++;
         result.details.push({
@@ -289,7 +289,10 @@ export async function runReminders(
           childName: child.full_name,
           trigger,
           status: "skipped",
-          reason: "Monthly SMS quota reached",
+          reason:
+            sendResult.code === "SUBSCRIPTION_INACTIVE"
+              ? "Subscription inactive"
+              : "Monthly SMS quota reached",
         });
       } else {
         result.sent++;

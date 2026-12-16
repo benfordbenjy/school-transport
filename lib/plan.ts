@@ -1,4 +1,5 @@
 import type { OperatorRow, SubscriptionPlanRow } from "@/types/database";
+import { getOperatorSubscriptionState } from "@/lib/subscription";
 
 export type EffectiveSubscriptionStatus =
   | "trial"
@@ -21,22 +22,15 @@ export function resolvePlanAccess(
   plan: SubscriptionPlanRow | null,
   now = new Date(),
 ): PlanAccess {
-  const rawStatus = operator?.subscription_status ?? "trial";
-  const trialEndsAt = operator?.trial_ends_at ?? null;
-  const trialExpired =
-    rawStatus === "trial" &&
-    Boolean(trialEndsAt) &&
-    new Date(trialEndsAt as string).getTime() <= now.getTime();
-  const status: EffectiveSubscriptionStatus = trialExpired
-    ? "past_due"
-    : rawStatus;
+  const state = getOperatorSubscriptionState(operator, now);
+  const status: EffectiveSubscriptionStatus = state.effectiveStatus;
   const blocked = status === "suspended" || status === "past_due";
   const blockReason = blocked
     ? status === "suspended"
       ? "Your account is suspended. Contact the platform admin to reactivate it."
-      : trialExpired
+      : state.billingCycle === "trial"
         ? "Your free trial has ended. Choose a plan on the Plans & Billing page to continue."
-        : "Your subscription is past due. Choose a plan on the Plans & Billing page to continue."
+        : "Your subscription has expired. Renew on the Plans & Billing page to continue."
     : null;
 
   return {

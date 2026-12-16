@@ -119,11 +119,14 @@ export async function POST(request: Request) {
       message,
       senderId: operator.sender_id,
     });
-    if (result.code === "SMS_QUOTA_EXCEEDED") {
+    if (result.code) {
       return NextResponse.json(
         {
-          error: `You have reached your plan's monthly SMS limit (${result.used}/${result.limit}). Upgrade your plan to send more reminders.`,
-          code: "SMS_QUOTA_EXCEEDED",
+          error:
+            result.code === "SUBSCRIPTION_INACTIVE"
+              ? "Your subscription is inactive or expired. Renew on the Plans & Billing page to send reminders."
+              : `You have reached your plan's monthly SMS limit (${result.used}/${result.limit}). Upgrade your plan to send more reminders.`,
+          code: result.code,
           used: result.used,
           limit: result.limit,
         },

@@ -29,6 +29,7 @@ interface PlanOption {
   name: string;
   priceKes: number;
   billingInterval: string;
+  termDurationDays: number;
 }
 
 function Stat({
@@ -147,8 +148,9 @@ export function AdminOverviewView() {
       plansData.plans.map((plan) => ({
         id: plan.id,
         name: plan.name,
-        priceKes: plan.price_kes,
+        priceKes: plan.monthly_price_kes,
         billingInterval: plan.billing_interval,
+        termDurationDays: plan.term_duration_days,
       })),
     );
   }, []);
@@ -190,7 +192,12 @@ export function AdminOverviewView() {
   async function runAction(
     operatorId: string,
     action: AdminOperatorAction,
-    extra?: { planId?: string; days?: number; trialEndsAt?: string },
+    extra?: {
+      planId?: string;
+      days?: number;
+      trialEndsAt?: string;
+      expiresAt?: string;
+    },
   ) {
     setBusyId(operatorId);
     setError(null);
@@ -238,9 +245,21 @@ export function AdminOverviewView() {
 
   async function handleSetTrialDate() {
     if (!trialTarget || !trialDate) return;
-    await runAction(trialTarget.id, "extend_trial", {
-      trialEndsAt: new Date(trialDate).toISOString(),
+    await runAction(trialTarget.id, "set_expiry", {
+      expiresAt: new Date(trialDate).toISOString(),
     });
+    setTrialTarget(null);
+  }
+
+  async function handleActivateMonthly() {
+    if (!trialTarget) return;
+    await runAction(trialTarget.id, "activate_monthly");
+    setTrialTarget(null);
+  }
+
+  async function handleActivateTermly() {
+    if (!trialTarget) return;
+    await runAction(trialTarget.id, "activate_termly");
     setTrialTarget(null);
   }
 
@@ -288,14 +307,14 @@ export function AdminOverviewView() {
             setTrialTarget(operator);
             setTrialDays("14");
             setTrialDate(
-              operator.trialEndsAt
-                ? toDateTimeLocal(operator.trialEndsAt)
+              operator.subscriptionExpiresAt
+                ? toDateTimeLocal(operator.subscriptionExpiresAt)
                 : "",
             );
           }}
           disabled={busy}
         >
-          Trial
+          Subscription
         </Button>
         <Button
           size="sm"
@@ -511,9 +530,9 @@ export function AdminOverviewView() {
                       {operator.planName ?? "No plan"}
                     </p>
                     <p className="text-xs text-muted">
-                      {operator.trialEndsAt
-                        ? `Trial ends ${formatDateTime(operator.trialEndsAt)}`
-                        : "No trial end"}
+                      {operator.subscriptionExpiresAt
+                        ? `Expires ${formatDateTime(operator.subscriptionExpiresAt)} · ${operator.daysRemaining}d left`
+                        : "No expiry set"}
                     </p>
                     {operator.upgradePlanName ? (
                       <Badge tone="due" className="mt-1">
@@ -522,7 +541,12 @@ export function AdminOverviewView() {
                     ) : null}
                   </td>
                   <td className="px-4 py-3">
-                    <StatusBadge status={operator.status} />
+                    <div className="flex flex-wrap items-center gap-1">
+                      <StatusBadge status={operator.status} />
+                      <Badge tone="neutral" className="capitalize">
+                        {operator.billingCycle}
+                      </Badge>
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-foreground">
                     {operator.childrenCount}
@@ -562,10 +586,11 @@ export function AdminOverviewView() {
                   used={operator.smsUsed}
                   limit={operator.smsLimit}
                 />
+                <span className="capitalize">{operator.billingCycle}</span>
                 <span>
-                  {operator.trialEndsAt
-                    ? `Trial ends ${formatDateTime(operator.trialEndsAt)}`
-                    : "No trial end"}
+                  {operator.subscriptionExpiresAt
+                    ? `Expires ${formatDateTime(operator.subscriptionExpiresAt)} (${operator.daysRemaining}d)`
+                    : "No expiry"}
                 </span>
               </div>
               {operator.upgradePlanName ? (
@@ -633,18 +658,40 @@ export function AdminOverviewView() {
         <Modal
           open
           onClose={() => setTrialTarget(null)}
-          title="Manage trial"
+          title="Manage subscription"
           description={trialTarget.businessName}
         >
           <div className="space-y-4">
             <p className="text-xs text-muted">
-              Current trial end:{" "}
+              Current expiry:{" "}
               <span className="font-medium text-foreground">
-                {trialTarget.trialEndsAt
-                  ? formatDateTime(trialTarget.trialEndsAt)
+                {trialTarget.subscriptionExpiresAt
+                  ? formatDateTime(trialTarget.subscriptionExpiresAt)
                   : "Not set"}
-              </span>
+              </span>{" "}
+              · <span className="capitalize">{trialTarget.billingCycle}</span>{" "}
+              · {trialTarget.daysRemaining}d left
             </p>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button
+                variant="secondary"
+                onClick={() => void handleActivateMonthly()}
+                disabled={busyId === trialTarget.id}
+              >
+                Activate Monthly (+30 Days)
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => void handleActivateTermly()}
+                disabled={busyId === trialTarget.id}
+              >
+                Activate Termly (+
+                {plans.find((plan) => plan.id === trialTarget.planId)
+                  ?.termDurationDays ?? 100}{" "}
+                Days)
+              </Button>
+            </div>
 
             <div className="rounded-md border border-line p-3">
               <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -682,7 +729,7 @@ export function AdminOverviewView() {
                     htmlFor="trial-date"
                     className="block text-xs font-medium text-foreground"
                   >
-                    Set exact trial end
+                    Set exact expiry
                   </label>
                   <Input
                     id="trial-date"
@@ -691,7 +738,8 @@ export function AdminOverviewView() {
                     onChange={(event) => setTrialDate(event.target.value)}
                   />
                   <p className="text-[11px] text-muted">
-                    Use this to undo an accidental extension.
+                    Must be after the current expiry - early renewals never
+                    lose paid days.
                   </p>
                 </div>
                 <Button

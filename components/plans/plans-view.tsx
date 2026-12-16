@@ -10,10 +10,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type {
+  PaidBillingCycle,
   PlanPaymentRequestStatus,
   SubscriptionPlanRow,
 } from "@/types/database";
-import { formatKes } from "@/lib/format";
+import { formatDateTime, formatKes } from "@/lib/format";
+import { getOperatorSubscriptionState } from "@/lib/subscription";
 import { createClient } from "@/lib/supabase/client";
 import { startOfUtcMonth } from "@/lib/sms-usage";
 import { useOperator } from "@/components/providers/operator-provider";
@@ -90,6 +92,29 @@ function LimitMeter({
   );
 }
 
+function cyclePrice(
+  plan: SubscriptionPlanRow,
+  cycle: PaidBillingCycle,
+): number {
+  return cycle === "monthly" ? plan.monthly_price_kes : plan.termly_price_kes;
+}
+
+function cycleLabel(
+  plan: SubscriptionPlanRow,
+  cycle: PaidBillingCycle,
+): string {
+  return cycle === "monthly" ? "/ month" : `/${plan.term_duration_days}-day term`;
+}
+
+function termSavings(plan: SubscriptionPlanRow): number {
+  if (plan.monthly_price_kes <= 0 || plan.termly_price_kes <= 0) return 0;
+  const monthsInTerm = plan.term_duration_days / 30;
+  return Math.max(
+    0,
+    Math.round(plan.monthly_price_kes * monthsInTerm - plan.termly_price_kes),
+  );
+}
+
 function trialDaysLeft(trialEndsAt: string | null): number | null {
   if (!trialEndsAt) return null;
   return Math.max(
@@ -107,7 +132,10 @@ export function PlansView() {
     refresh,
   } = useOperator();
   const access = resolvePlanAccess(operator, plan);
+  const subscription = getOperatorSubscriptionState(operator);
   const liveVersion = useLiveVersion();
+  const [billingCycle, setBillingCycle] =
+    useState<PaidBillingCycle>("monthly");
   const [plans, setPlans] = useState<SubscriptionPlanRow[]>([]);
   const [counts, setCounts] = useState<UsageCounts | null>(null);
   const [loading, setLoading] = useState(true);
@@ -220,7 +248,11 @@ export function PlansView() {
       const response = await fetch("/api/plans/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: selectedPlan.id, phone: payPhone }),
+        body: JSON.stringify({
+          planId: selectedPlan.id,
+          phone: payPhone,
+          billingCycle,
+        }),
       });
       const payload = (await response.json().catch(() => null)) as {
         requestId?: string;
@@ -314,6 +346,25 @@ export function PlansView() {
       <PageHeader
         title="Plans & Billing"
         description="Your subscription, usage limits and available tiers."
+        actions={
+          <div className="inline-flex rounded-full border border-line bg-card p-1">
+            {(["monthly", "termly"] as const).map((cycle) => (
+              <button
+                key={cycle}
+                type="button"
+                onClick={() => setBillingCycle(cycle)}
+                aria-pressed={billingCycle === cycle}
+                className={`h-10 rounded-full px-4 text-xs font-medium capitalize transition-colors ${
+                  billingCycle === cycle
+                    ? "bg-paid text-white"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                {cycle}
+              </button>
+            ))}
+          </div>
+        }
       />
 
       {operatorError || (!operatorLoading && !operator) ? (
@@ -349,8 +400,28 @@ export function PlansView() {
                   {plan?.name ?? "Free Trial"}
                 </h2>
                 <p className="mt-1 text-sm tabular-nums text-muted">
-                  {formatKes(plan?.price_kes ?? 0)} /{" "}
-                  {plan?.billing_interval ?? "month"}
+                  {subscription.billingCycle === "trial"
+                    ? "Free trial"
+                    : formatKes(
+                        plan
+                          ? cyclePrice(
+                              plan,
+                              subscription.billingCycle === "termly"
+                                ? "termly"
+                                : "monthly",
+                            )
+                          : 0,
+                      )}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {subscription.billingCycle === "trial"
+                    ? "Trial"
+                    : subscription.billingCycle === "monthly"
+                      ? "Monthly (30 days)"
+                      : `Termly (${plan?.term_duration_days ?? 100} days)`}
+                  {subscription.expiresAt
+                    ? ` · expires ${formatDateTime(subscription.expiresAt)} · ${subscription.daysRemaining} days left`
+                    : " · no expiry set"}
                 </p>
               </div>
               <Badge tone={statusTone}>{statusLabel}</Badge>
@@ -431,12 +502,23 @@ export function PlansView() {
                         ) : null}
                       </div>
                       <p className="mt-2 text-xl font-semibold tabular-nums text-foreground">
-                        {formatKes(tier.price_kes)}
-                        <span className="text-xs font-normal text-muted">
-                          {" "}
-                          / {tier.billing_interval}
-                        </span>
+                        {billingCycle === "termly" &&
+                        tier.termly_price_kes <= 0
+                          ? "Termly not available"
+                          : formatKes(cyclePrice(tier, billingCycle))}
+                        {billingCycle === "termly" &&
+                        tier.termly_price_kes <= 0 ? null : (
+                          <span className="text-xs font-normal text-muted">
+                            {" "}
+                            {cycleLabel(tier, billingCycle)}
+                          </span>
+                        )}
                       </p>
+                      {billingCycle === "termly" && termSavings(tier) > 0 ? (
+                        <p className="mt-1 text-xs font-medium text-paid">
+                          Save {formatKes(termSavings(tier))} vs monthly
+                        </p>
+                      ) : null}
                       <ul className="mt-3 flex-1 space-y-1.5 text-xs text-muted">
                         <li className="flex items-center gap-1.5">
                           <Users className="h-3.5 w-3.5" aria-hidden="true" />
@@ -479,7 +561,11 @@ export function PlansView() {
                           className="mt-4 w-full"
                           variant={requested ? "secondary" : "primary"}
                           onClick={() => openPlan(tier)}
-                          disabled={requested}
+                          disabled={
+                            requested ||
+                            (billingCycle === "termly" &&
+                              tier.termly_price_kes <= 0)
+                          }
                         >
                           {requested
                             ? "Upgrade requested"
@@ -505,10 +591,10 @@ export function PlansView() {
           <div className="space-y-4">
             <div className="rounded-md border border-line bg-background/40 p-3">
               <p className="text-2xl font-semibold tabular-nums text-foreground">
-                {formatKes(selectedPlan.price_kes)}
+                {formatKes(cyclePrice(selectedPlan, billingCycle))}
                 <span className="text-xs font-normal text-muted">
                   {" "}
-                  / {selectedPlan.billing_interval}
+                  {cycleLabel(selectedPlan, billingCycle)}
                 </span>
               </p>
               <ul className="mt-2 space-y-1 text-xs text-muted">
@@ -523,7 +609,7 @@ export function PlansView() {
                 </li>
               </ul>
             </div>
-            {selectedPlan.price_kes > 0 ? (
+            {cyclePrice(selectedPlan, billingCycle) > 0 ? (
               <>
                 {checkout ? (
                   <div className="rounded-md border border-line p-3 text-xs">
@@ -599,7 +685,7 @@ export function PlansView() {
                     >
                       {paying
                         ? "Sending prompt..."
-                        : `Pay ${formatKes(selectedPlan.price_kes)} with M-Pesa`}
+                        : `Pay ${formatKes(cyclePrice(selectedPlan, billingCycle))} with M-Pesa`}
                     </Button>
                   ) : null}
                 </div>

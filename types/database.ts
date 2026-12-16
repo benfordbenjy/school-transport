@@ -19,6 +19,10 @@ export type OperatorSubscriptionStatus =
   | "past_due"
   | "suspended";
 
+export type OperatorBillingCycle = "trial" | "monthly" | "termly";
+
+export type PaidBillingCycle = "monthly" | "termly";
+
 export type ReminderTrigger =
   | "five_days_before"
   | "on_due_date"
@@ -48,6 +52,8 @@ export type OperatorRow = {
   plan_id: string | null;
   subscription_status: OperatorSubscriptionStatus;
   trial_ends_at: string | null;
+  billing_cycle: OperatorBillingCycle;
+  subscription_expires_at: string | null;
   upgrade_request_plan_id: string | null;
   upgrade_requested_at: string | null;
   overdue_reminders_enabled: boolean;
@@ -65,6 +71,9 @@ export type SubscriptionPlanRow = {
   max_routes: number;
   automated_sms_enabled: boolean;
   monthly_sms_limit: number;
+  monthly_price_kes: number;
+  termly_price_kes: number;
+  term_duration_days: number;
   is_active: boolean;
   is_default: boolean;
   created_at: string;
@@ -216,6 +225,7 @@ export type PlanPaymentRequestRow = {
   merchant_request_id: string | null;
   amount_kes: number;
   phone: string;
+  billing_cycle: PaidBillingCycle;
   status: PlanPaymentRequestStatus;
   result_code: number | null;
   result_desc: string | null;
@@ -275,6 +285,8 @@ export interface Database {
           | "plan_id"
           | "subscription_status"
           | "trial_ends_at"
+          | "billing_cycle"
+          | "subscription_expires_at"
           | "upgrade_request_plan_id"
           | "upgrade_requested_at"
           | "overdue_reminders_enabled"
@@ -445,6 +457,7 @@ export interface Database {
           | "id"
           | "checkout_request_id"
           | "merchant_request_id"
+          | "billing_cycle"
           | "status"
           | "result_code"
           | "result_desc"

@@ -11,6 +11,9 @@ interface PlanBody {
   maxRoutes?: number;
   automatedSmsEnabled?: boolean;
   monthlySmsLimit?: number;
+  monthlyPriceKes?: number;
+  termlyPriceKes?: number;
+  termDurationDays?: number;
   isActive?: boolean;
   isDefault?: boolean;
 }
@@ -61,7 +64,16 @@ export async function POST(request: Request) {
       .from("subscription_plans")
       .insert({
         name: body.name.trim(),
-        price_kes: Math.max(0, Number(body.priceKes ?? 0)),
+        price_kes: Math.max(0, Number(body.monthlyPriceKes ?? body.priceKes ?? 0)),
+        monthly_price_kes: Math.max(
+          0,
+          Number(body.monthlyPriceKes ?? body.priceKes ?? 0),
+        ),
+        termly_price_kes: Math.max(0, Number(body.termlyPriceKes ?? 0)),
+        term_duration_days: Math.max(
+          1,
+          Math.round(Number(body.termDurationDays ?? 100)),
+        ),
         billing_interval: billingInterval,
         max_children: Math.max(0, Math.round(Number(body.maxChildren ?? 5))),
         max_routes: Math.max(0, Math.round(Number(body.maxRoutes ?? 1))),
@@ -102,6 +114,18 @@ export async function PATCH(request: Request) {
     }
     if (body.priceKes !== undefined) {
       updates.price_kes = Math.max(0, Number(body.priceKes));
+    }
+    if (body.monthlyPriceKes !== undefined) {
+      updates.monthly_price_kes = Math.max(0, Number(body.monthlyPriceKes));
+    }
+    if (body.termlyPriceKes !== undefined) {
+      updates.termly_price_kes = Math.max(0, Number(body.termlyPriceKes));
+    }
+    if (body.termDurationDays !== undefined) {
+      updates.term_duration_days = Math.max(
+        1,
+        Math.round(Number(body.termDurationDays)),
+      );
     }
     if (body.billingInterval !== undefined) {
       if (!VALID_INTERVALS.includes(body.billingInterval)) {

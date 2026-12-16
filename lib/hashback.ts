@@ -9,6 +9,10 @@ import {
   startOfUtcMonth,
   type SmsUsageSummary,
 } from "@/lib/sms-usage";
+import {
+  getOperatorSubscriptionState,
+  isSubscriptionActive,
+} from "@/lib/subscription";
 
 export type HashbackMode = "sandbox" | "live";
 
@@ -38,7 +42,7 @@ export interface HashbackSendInput {
 
 export interface HashbackSendResult {
   success: boolean;
-  code?: "SMS_QUOTA_EXCEEDED";
+  code?: "SMS_QUOTA_EXCEEDED" | "SUBSCRIPTION_INACTIVE";
   used?: number;
   limit?: number;
   remaining?: number;
@@ -153,6 +157,31 @@ export async function sendHashbackSms(
   const config = getHashbackConfig();
   const to = normalizeKenyanPhone(input.to);
   const senderId = input.senderId?.trim() || config.senderId;
+
+  const { data: subscriptionRow } = await supabase
+    .from("operators")
+    .select(
+      "subscription_status, billing_cycle, subscription_expires_at, trial_ends_at",
+    )
+    .eq("id", input.operatorId)
+    .maybeSingle();
+  if (subscriptionRow) {
+    const subscription = getOperatorSubscriptionState(subscriptionRow);
+    if (!isSubscriptionActive(subscription)) {
+      return {
+        success: false,
+        code: "SUBSCRIPTION_INACTIVE",
+        mode: config.mode,
+        to,
+        status: "failed",
+        providerMessageId: null,
+        error: subscription.isExpired
+          ? "Your subscription has expired."
+          : "Your account is not active.",
+        logId: null,
+      };
+    }
+  }
 
   const usage = await getOperatorMonthlySmsUsage(supabase, input.operatorId);
   if (usage.used >= usage.limit) {

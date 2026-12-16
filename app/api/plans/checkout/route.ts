@@ -6,6 +6,7 @@ import { initiatePlatformStk } from "@/lib/platform-mpesa";
 interface CheckoutBody {
   planId?: string;
   phone?: string;
+  billingCycle?: "monthly" | "termly";
 }
 
 export async function POST(request: Request) {
@@ -52,9 +53,15 @@ export async function POST(request: Request) {
   if (!plan) {
     return NextResponse.json({ error: "Plan not found." }, { status: 404 });
   }
-  if (plan.price_kes <= 0) {
+
+  const billingCycle = body.billingCycle === "termly" ? "termly" : "monthly";
+  const amountKes =
+    billingCycle === "monthly" ? plan.monthly_price_kes : plan.termly_price_kes;
+  if (amountKes <= 0) {
     return NextResponse.json(
-      { error: "This plan is free - no payment is required." },
+      {
+        error: `This plan has no ${billingCycle} price set. Contact the platform admin.`,
+      },
       { status: 400 },
     );
   }
@@ -85,8 +92,9 @@ export async function POST(request: Request) {
     .insert({
       operator_id: operator.id,
       plan_id: plan.id,
-      amount_kes: plan.price_kes,
+      amount_kes: amountKes,
       phone,
+      billing_cycle: billingCycle,
       status: "pending",
     })
     .select("*")
@@ -105,7 +113,7 @@ export async function POST(request: Request) {
       .toUpperCase()}`;
     const stk = await initiatePlatformStk({
       phone,
-      amountKes: plan.price_kes,
+      amountKes,
       accountReference: reference,
       callbackUrl,
     });
@@ -128,7 +136,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       requestId: updated?.id ?? pending.id,
       planName: plan.name,
-      amountKes: plan.price_kes,
+      amountKes,
+      billingCycle,
       phone,
       customerMessage: stk.customerMessage,
     });

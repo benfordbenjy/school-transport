@@ -306,13 +306,16 @@ export async function POST(
           message,
           senderId: operator.sender_id,
         });
-        if (sendResult.code === "SMS_QUOTA_EXCEEDED") {
+        if (sendResult.code) {
           return NextResponse.json({
             ...roster,
             reminder: {
               childName: child.full_name,
               status: "failed",
-              message: `Monthly SMS limit reached (${sendResult.used}/${sendResult.limit}).`,
+              message:
+                sendResult.code === "SUBSCRIPTION_INACTIVE"
+                  ? "Your subscription is inactive or expired."
+                  : `Monthly SMS limit reached (${sendResult.used}/${sendResult.limit}).`,
             },
           } satisfies PickupResponse);
         }

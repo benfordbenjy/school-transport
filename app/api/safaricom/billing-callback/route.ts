@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { expiryWithExtension } from "@/lib/subscription";
 import {
   callbackMetadataValue,
   isCallbackAuthorized,
@@ -79,11 +80,36 @@ export async function POST(request: Request) {
   }
 
   try {
+    const [{ data: planRow }, { data: operatorRow }] = await Promise.all([
+      admin
+        .from("subscription_plans")
+        .select("term_duration_days")
+        .eq("id", planRequest.plan_id)
+        .maybeSingle(),
+      admin
+        .from("operators")
+        .select("subscription_expires_at, trial_ends_at")
+        .eq("id", planRequest.operator_id)
+        .maybeSingle(),
+    ]);
+    const days =
+      planRequest.billing_cycle === "termly"
+        ? (planRow?.term_duration_days ?? 100)
+        : 30;
+    const nextExpiry = expiryWithExtension(
+      operatorRow?.subscription_expires_at ??
+        operatorRow?.trial_ends_at ??
+        null,
+      days,
+    );
+
     const { error: operatorError } = await admin
       .from("operators")
       .update({
         plan_id: planRequest.plan_id,
         subscription_status: "active",
+        billing_cycle: planRequest.billing_cycle,
+        subscription_expires_at: nextExpiry.toISOString(),
         trial_ends_at: null,
         upgrade_request_plan_id: null,
         upgrade_requested_at: null,

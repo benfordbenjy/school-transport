@@ -20,7 +20,9 @@ function PlanEditor({
 }) {
   const [draft, setDraft] = useState({
     name: plan.name,
-    priceKes: String(plan.price_kes),
+    priceKes: String(plan.monthly_price_kes),
+    termlyPriceKes: String(plan.termly_price_kes),
+    termDurationDays: String(plan.term_duration_days),
     billingInterval: plan.billing_interval,
     maxChildren: String(plan.max_children),
     maxRoutes: String(plan.max_routes),
@@ -48,6 +50,9 @@ function PlanEditor({
           maxChildren: Number(draft.maxChildren),
           maxRoutes: Number(draft.maxRoutes),
           monthlySmsLimit: Number(draft.monthlySmsLimit),
+          monthlyPriceKes: Number(draft.priceKes),
+          termlyPriceKes: Number(draft.termlyPriceKes),
+          termDurationDays: Number(draft.termDurationDays),
           automatedSmsEnabled: draft.automatedSmsEnabled,
           isActive: draft.isActive,
           isDefault: draft.isDefault,
@@ -80,7 +85,8 @@ function PlanEditor({
         <div>
           <p className="text-sm font-semibold text-foreground">{plan.name}</p>
           <p className="text-xs text-muted">
-            {formatKes(plan.price_kes)} / {plan.billing_interval}
+            {formatKes(plan.monthly_price_kes)} / month ·{" "}
+            {formatKes(plan.termly_price_kes)} / {plan.term_duration_days}-day term
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -111,7 +117,7 @@ function PlanEditor({
               required
             />
           </Field>
-          <Field label="Price (KES)" htmlFor={`plan-price-${plan.id}`}>
+          <Field label="Monthly price (KES)" htmlFor={`plan-price-${plan.id}`}>
             <Input
               id={`plan-price-${plan.id}`}
               type="number"
@@ -122,6 +128,42 @@ function PlanEditor({
                 setDraft((previous) => ({
                   ...previous,
                   priceKes: event.target.value,
+                }))
+              }
+            />
+          </Field>
+          <Field
+            label="Termly price (KES)"
+            htmlFor={`plan-termly-${plan.id}`}
+          >
+            <Input
+              id={`plan-termly-${plan.id}`}
+              type="number"
+              min={0}
+              step={1}
+              value={draft.termlyPriceKes}
+              onChange={(event) =>
+                setDraft((previous) => ({
+                  ...previous,
+                  termlyPriceKes: event.target.value,
+                }))
+              }
+            />
+          </Field>
+          <Field
+            label="Term duration (days)"
+            htmlFor={`plan-termdays-${plan.id}`}
+          >
+            <Input
+              id={`plan-termdays-${plan.id}`}
+              type="number"
+              min={1}
+              step={1}
+              value={draft.termDurationDays}
+              onChange={(event) =>
+                setDraft((previous) => ({
+                  ...previous,
+                  termDurationDays: event.target.value,
                 }))
               }
             />
@@ -257,6 +299,8 @@ export function AdminPlansView() {
   const [newPlan, setNewPlan] = useState({
     name: "",
     priceKes: "",
+    termlyPriceKes: "",
+    termDurationDays: "100",
     billingInterval: "monthly",
     maxChildren: "10",
     maxRoutes: "2",
@@ -314,6 +358,9 @@ export function AdminPlansView() {
           maxChildren: Number(newPlan.maxChildren),
           maxRoutes: Number(newPlan.maxRoutes),
           monthlySmsLimit: Number(newPlan.monthlySmsLimit),
+          monthlyPriceKes: Number(newPlan.priceKes),
+          termlyPriceKes: Number(newPlan.termlyPriceKes),
+          termDurationDays: Number(newPlan.termDurationDays),
           automatedSmsEnabled: newPlan.automatedSmsEnabled,
         }),
       });
@@ -328,6 +375,8 @@ export function AdminPlansView() {
       setNewPlan({
         name: "",
         priceKes: "",
+        termlyPriceKes: "",
+        termDurationDays: "100",
         billingInterval: "monthly",
         maxChildren: "10",
         maxRoutes: "2",
@@ -408,7 +457,7 @@ export function AdminPlansView() {
                   required
                 />
               </Field>
-              <Field label="Price (KES)" htmlFor="new-plan-price">
+              <Field label="Monthly price (KES)" htmlFor="new-plan-price">
                 <Input
                   id="new-plan-price"
                   type="number"
@@ -419,6 +468,39 @@ export function AdminPlansView() {
                     setNewPlan((previous) => ({
                       ...previous,
                       priceKes: event.target.value,
+                    }))
+                  }
+                />
+              </Field>
+              <Field label="Termly price (KES)" htmlFor="new-plan-termly">
+                <Input
+                  id="new-plan-termly"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={newPlan.termlyPriceKes}
+                  onChange={(event) =>
+                    setNewPlan((previous) => ({
+                      ...previous,
+                      termlyPriceKes: event.target.value,
+                    }))
+                  }
+                />
+              </Field>
+              <Field
+                label="Term duration (days)"
+                htmlFor="new-plan-termdays"
+              >
+                <Input
+                  id="new-plan-termdays"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={newPlan.termDurationDays}
+                  onChange={(event) =>
+                    setNewPlan((previous) => ({
+                      ...previous,
+                      termDurationDays: event.target.value,
                     }))
                   }
                 />

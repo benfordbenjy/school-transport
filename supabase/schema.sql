@@ -36,6 +36,9 @@ create table if not exists public.subscription_plans (
   max_routes integer not null default 1,
   automated_sms_enabled boolean not null default false,
   monthly_sms_limit integer not null default 30,
+  monthly_price_kes integer not null default 0,
+  termly_price_kes integer not null default 0,
+  term_duration_days integer not null default 100,
   is_active boolean not null default true,
   is_default boolean not null default false,
   created_at timestamptz not null default now(),
@@ -46,6 +49,16 @@ alter table public.subscription_plans
   add column if not exists monthly_sms_limit integer not null default 30;
 alter table public.subscription_plans
   add column if not exists is_default boolean not null default false;
+alter table public.subscription_plans
+  add column if not exists monthly_price_kes integer not null default 0;
+alter table public.subscription_plans
+  add column if not exists termly_price_kes integer not null default 0;
+alter table public.subscription_plans
+  add column if not exists term_duration_days integer not null default 100;
+
+update public.subscription_plans
+  set monthly_price_kes = price_kes::integer
+  where monthly_price_kes = 0 and price_kes > 0;
 
 insert into public.subscription_plans
   (name, price_kes, billing_interval, max_children, max_routes, automated_sms_enabled, monthly_sms_limit, is_default)
@@ -80,6 +93,14 @@ alter table public.operators
   add column if not exists upgrade_request_plan_id uuid references public.subscription_plans (id) on delete set null;
 alter table public.operators
   add column if not exists upgrade_requested_at timestamptz;
+alter table public.operators
+  add column if not exists billing_cycle text not null default 'trial';
+alter table public.operators
+  add column if not exists subscription_expires_at timestamptz;
+
+update public.operators
+  set subscription_expires_at = trial_ends_at
+  where subscription_expires_at is null and trial_ends_at is not null;
 
 update public.operators
   set plan_id = (
@@ -119,9 +140,15 @@ begin
     end if;
 
     new.plan_id := default_plan_id;
+  end if;
+
+  if new.subscription_expires_at is null then
+    new.billing_cycle := 'trial';
     new.subscription_status := 'trial';
     new.trial_ends_at := now() + interval '14 days';
+    new.subscription_expires_at := new.trial_ends_at;
   end if;
+
   return new;
 end;
 $$;
@@ -361,6 +388,8 @@ create table if not exists public.plan_payment_requests (
   merchant_request_id text,
   amount_kes numeric(12, 2) not null check (amount_kes > 0),
   phone text not null,
+  billing_cycle text not null default 'monthly'
+    check (billing_cycle in ('monthly', 'termly')),
   status text not null default 'pending'
     check (status in ('pending', 'success', 'failed', 'cancelled', 'timeout')),
   result_code integer,
@@ -373,6 +402,9 @@ create table if not exists public.plan_payment_requests (
 
 create index if not exists plan_payment_requests_operator_idx
   on public.plan_payment_requests (operator_id, created_at desc);
+
+alter table public.plan_payment_requests
+  add column if not exists billing_cycle text not null default 'monthly';
 
 create table if not exists public.mpesa_transactions (
   id uuid primary key default gen_random_uuid(),
