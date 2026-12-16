@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { requirePlatformAdmin } from "@/lib/admin-auth";
 import { SignOutButton } from "@/components/layout/sign-out-button";
+import {
+  AdminBottomNav,
+  AdminDesktopNav,
+} from "@/components/admin/admin-nav";
 
 export default async function AdminLayout({
   children,
@@ -36,26 +39,7 @@ export default async function AdminLayout({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <nav className="flex items-center gap-1 text-xs font-medium">
-              <Link
-                href="/admin"
-                className="rounded-md px-3 py-2 text-foreground hover:bg-background"
-              >
-                Overview
-              </Link>
-              <Link
-                href="/admin/plans"
-                className="rounded-md px-3 py-2 text-foreground hover:bg-background"
-              >
-                Plans
-              </Link>
-              <Link
-                href="/admin/billing"
-                className="rounded-md px-3 py-2 text-foreground hover:bg-background"
-              >
-                Billing
-              </Link>
-            </nav>
+            <AdminDesktopNav />
             {adminEmail ? (
               <span className="hidden rounded-full border border-line bg-background px-2.5 py-1 text-[11px] font-medium text-muted sm:inline">
                 {adminEmail}
@@ -65,9 +49,10 @@ export default async function AdminLayout({
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8">
+      <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-24 md:px-8 md:py-6">
         {children}
       </main>
+      <AdminBottomNav />
     </div>
   );
 }
