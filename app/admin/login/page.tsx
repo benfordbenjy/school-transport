@@ -128,6 +128,11 @@ export default function AdminLoginPage() {
           </a>
           .
         </p>
+        <p className="mt-2 text-xs leading-5 text-muted">
+          Tip: use a separate browser or an incognito window for the admin
+          panel - signing in as an operator in this browser replaces your
+          admin session.
+        </p>
       </div>
     </div>
   );
