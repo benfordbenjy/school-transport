@@ -13,6 +13,7 @@ import {
 import { FollowUpList } from "@/components/dashboard/follow-up-list";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { MonthPicker } from "@/components/dashboard/month-picker";
+import { SkeletonBlock, SkeletonKpiCard } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
 import { createClient } from "@/lib/supabase/client";
@@ -119,9 +120,18 @@ export default function HomePage() {
             "Could not load your operator profile. Refresh the page or sign in again."}
         </p>
       ) : !data && !error ? (
-        <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
-          Loading your workspace...
-        </p>
+        <div className="space-y-6" aria-busy="true" aria-label="Loading...">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((index) => (
+              <SkeletonKpiCard key={index} />
+            ))}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((index) => (
+              <SkeletonKpiCard key={`term-${index}`} />
+            ))}
+          </div>
+        </div>
       ) : null}
 
       {data && childCount === 0 ? (
@@ -254,12 +264,30 @@ export default function HomePage() {
           </div>
           {followUps.length > 0 ? (
             <FollowUpList items={followUps} />
-          ) : (
+          ) : data ? (
             <p className="px-4 py-8 text-center text-xs text-muted md:px-5">
-              {data
-                ? "No unpaid balances right now. Every child is cleared."
-                : "Loading balances..."}
+              No unpaid balances right now. Every child is cleared.
             </p>
+          ) : (
+            <div
+              className="divide-y divide-line"
+              aria-busy="true"
+              aria-label="Loading..."
+            >
+              {[0, 1, 2].map((index) => (
+                <div
+                  key={index}
+                  className="flex items-center gap-3 px-4 py-4 md:px-5"
+                >
+                  <SkeletonBlock className="h-9 w-9 rounded-full" />
+                  <div className="flex-1 space-y-1.5">
+                    <SkeletonBlock className="h-4 w-32" />
+                    <SkeletonBlock className="h-3 w-44" />
+                  </div>
+                  <SkeletonBlock className="h-8 w-20" />
+                </div>
+              ))}
+            </div>
           )}
         </section>
 
@@ -359,9 +387,21 @@ export default function HomePage() {
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 py-2 text-xs text-muted">
-                Loading history...
-              </p>
+              <div
+                className="mt-2 space-y-2"
+                aria-busy="true"
+                aria-label="Loading..."
+              >
+                {[0, 1, 2, 3].map((index) => (
+                  <div
+                    key={index}
+                    className="flex items-center justify-between gap-2 py-1.5"
+                  >
+                    <SkeletonBlock className="h-3 w-24" />
+                    <SkeletonBlock className="h-3 w-16" />
+                  </div>
+                ))}
+              </div>
             )}
           </section>
         </div>

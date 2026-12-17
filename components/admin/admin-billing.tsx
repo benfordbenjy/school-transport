@@ -11,6 +11,7 @@ import {
 import type { AdminBillingSummary } from "@/types";
 import { formatDateTime, formatKes } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
+import { SkeletonBlock, SkeletonTableRow } from "@/components/ui/skeleton";
 
 function Stat({
   label,
@@ -110,9 +111,30 @@ export function AdminBillingView() {
       ) : null}
 
       {loading ? (
-        <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
-          Loading billing data...
-        </p>
+        <div className="space-y-5" aria-busy="true" aria-label="Loading...">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((index) => (
+              <div
+                key={index}
+                className="rounded-lg border border-line bg-card p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <SkeletonBlock className="h-3 w-24" />
+                  <SkeletonBlock className="h-7 w-7" />
+                </div>
+                <SkeletonBlock className="mt-2 h-7 w-20" />
+              </div>
+            ))}
+          </div>
+          <div className="rounded-lg border border-line bg-card">
+            <div className="border-b border-line px-4 py-3">
+              <SkeletonBlock className="h-4 w-40" />
+            </div>
+            {[0, 1, 2, 3].map((index) => (
+              <SkeletonTableRow key={index} columns={6} />
+            ))}
+          </div>
+        </div>
       ) : data ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -142,7 +164,7 @@ export function AdminBillingView() {
             />
           </div>
 
-          <section className="rounded-lg border border-line bg-card">
+          <section className="content-fade-in rounded-lg border border-line bg-card">
             <div className="flex items-center justify-between border-b border-line px-4 py-3 md:px-5">
               <h2 className="text-sm font-semibold text-foreground">
                 Subscriber payments

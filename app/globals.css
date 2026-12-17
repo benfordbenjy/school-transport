@@ -35,3 +35,48 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial,
     sans-serif;
 }
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  background-color: #eceae4;
+  background-image: linear-gradient(
+    90deg,
+    #eceae4 0%,
+    #f6f5f1 50%,
+    #eceae4 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes content-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.content-fade-in {
+  animation: content-fade-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    background-image: none;
+  }
+
+  .content-fade-in {
+    animation: none;
+  }
+}

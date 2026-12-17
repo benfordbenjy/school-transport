@@ -27,6 +27,10 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/layout/page-header";
+import {
+  SkeletonBlock,
+  SkeletonProgressBar,
+} from "@/components/ui/skeleton";
 
 interface UsageCounts {
   children: number;
@@ -389,9 +393,38 @@ export function PlansView() {
       ) : null}
 
       {isLoading ? (
-        <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
-          Loading your subscription...
-        </p>
+        <div className="space-y-5" aria-busy="true" aria-label="Loading...">
+          <div className="rounded-lg border border-line bg-card p-4 md:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-2">
+                <SkeletonBlock className="h-3 w-40" />
+                <SkeletonBlock className="h-6 w-32" />
+                <SkeletonBlock className="h-4 w-24" />
+              </div>
+              <SkeletonBlock className="h-6 w-24 rounded-full" />
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {[0, 1, 2].map((index) => (
+                <SkeletonProgressBar key={index} />
+              ))}
+            </div>
+          </div>
+          <div className="content-fade-in grid gap-4 md:grid-cols-3">
+            {[0, 1, 2].map((index) => (
+              <div
+                key={index}
+                className="rounded-lg border border-line bg-card p-4"
+              >
+                <SkeletonBlock className="h-4 w-24" />
+                <SkeletonBlock className="mt-3 h-7 w-28" />
+                <SkeletonBlock className="mt-3 h-3 w-32" />
+                <SkeletonBlock className="mt-1.5 h-3 w-28" />
+                <SkeletonBlock className="mt-1.5 h-3 w-36" />
+                <SkeletonBlock className="mt-4 h-10 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
       ) : operator ? (
         <>
           <section className="rounded-lg border border-line bg-card p-4 md:p-5">

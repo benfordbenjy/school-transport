@@ -120,19 +120,6 @@ export default function AdminLoginPage() {
           </Button>
         </form>
 
-        <p className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted">
-          Admin accounts are managed by the platform founder. Transport
-          operators sign in at{" "}
-          <a href="/login" className="font-medium text-paid hover:underline">
-            the operator app
-          </a>
-          .
-        </p>
-        <p className="mt-2 text-xs leading-5 text-muted">
-          Tip: use a separate browser or an incognito window for the admin
-          panel - signing in as an operator in this browser replaces your
-          admin session.
-        </p>
       </div>
     </div>
   );

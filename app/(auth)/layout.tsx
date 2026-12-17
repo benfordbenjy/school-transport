@@ -16,10 +16,6 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
       {children}
-      <p className="mt-6 max-w-sm text-center text-xs leading-5 text-muted">
-        For transport providers only. Parents do not log in here; they receive
-        M-Pesa requests and SMS updates from the operator.
-      </p>
     </div>
   );
 }

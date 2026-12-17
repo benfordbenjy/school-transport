@@ -18,6 +18,7 @@ import { cn, initials } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { SkeletonCardList } from "@/components/ui/skeleton";
 
 function PickupStatusBadge({ status }: { status: PickupChild["status"] }) {
   const tone =
@@ -157,9 +158,9 @@ export function PickupView({ routeId }: { routeId: string }) {
       ) : null}
 
       {loading ? (
-        <p className="mt-6 rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
-          Loading this route...
-        </p>
+        <div className="mt-6" aria-busy="true" aria-label="Loading...">
+          <SkeletonCardList count={4} />
+        </div>
       ) : null}
 
       {!loading && data?.status === "locked" ? (

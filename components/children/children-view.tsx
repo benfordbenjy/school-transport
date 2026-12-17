@@ -40,6 +40,10 @@ import { Input, Select } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import {
+  SkeletonCardList,
+  SkeletonTableRow,
+} from "@/components/ui/skeleton";
+import {
   UpgradePrompt,
   type UpgradePromptState,
 } from "@/components/ui/upgrade-prompt";
@@ -533,9 +537,20 @@ export function ChildrenView() {
       ) : null}
 
       {isLoading ? (
-        <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
-          Loading children...
-        </p>
+        <div
+          className="overflow-hidden rounded-lg border border-line bg-card"
+          aria-busy="true"
+          aria-label="Loading..."
+        >
+          <div className="hidden md:block">
+            {[0, 1, 2, 3, 4].map((index) => (
+              <SkeletonTableRow key={index} columns={6} />
+            ))}
+          </div>
+          <div className="p-4 md:hidden">
+            <SkeletonCardList count={3} />
+          </div>
+        </div>
       ) : null}
 
       {!isLoading && records.length === 0 ? (
@@ -608,7 +623,7 @@ export function ChildrenView() {
             </div>
           </div>
 
-          <section className="overflow-hidden rounded-lg border border-line bg-card">
+          <section className="content-fade-in overflow-hidden rounded-lg border border-line bg-card">
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-line text-xs tracking-wide text-muted uppercase">

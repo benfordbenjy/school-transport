@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
+import { SkeletonBlock } from "@/components/ui/skeleton";
 import { SectionCard } from "@/components/ui/section-card";
 
 interface RuleState {
@@ -186,7 +187,11 @@ export function ReminderRulesCard({ operatorId }: { operatorId: string }) {
         ) : null}
 
         {loading ? (
-          <p className="text-xs text-muted">Loading reminder rules...</p>
+          <div className="space-y-2" aria-busy="true" aria-label="Loading...">
+            {[0, 1, 2, 3].map((index) => (
+              <SkeletonBlock key={index} className="h-24 w-full" />
+            ))}
+          </div>
         ) : (
           REMINDER_TRIGGERS.map((config) => (
             <div

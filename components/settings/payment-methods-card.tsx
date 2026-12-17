@@ -20,6 +20,7 @@ import type { RegisterCallbacksResult } from "@/lib/mpesa";
 import { createClient } from "@/lib/supabase/client";
 import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import { Badge } from "@/components/ui/badge";
+import { SkeletonBlock } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SectionCard } from "@/components/ui/section-card";
@@ -515,7 +516,10 @@ export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
 
         <div className="space-y-3">
           {loading ? (
-            <p className="text-xs text-muted">Loading payment methods...</p>
+            <div className="space-y-2" aria-busy="true" aria-label="Loading...">
+              <SkeletonBlock className="h-14 w-full" />
+              <SkeletonBlock className="h-14 w-full" />
+            </div>
           ) : null}
           {!loading && methods.length === 0 ? (
             <p className="rounded-md border border-dashed border-line px-3 py-4 text-center text-xs text-muted">

@@ -7,6 +7,7 @@ import { formatKes } from "@/lib/format";
 import { useAutoDismiss } from "@/lib/use-auto-dismiss";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SkeletonBlock } from "@/components/ui/skeleton";
 import { Field, Input, Select } from "@/components/ui/field";
 
 const INTERVALS = ["monthly", "termly", "yearly"];
@@ -418,9 +419,24 @@ export function AdminPlansView() {
       ) : null}
 
       {loading ? (
-        <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
-          Loading plans...
-        </p>
+        <div className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label="Loading...">
+          {[0, 1].map((index) => (
+            <div
+              key={index}
+              className="rounded-lg border border-line bg-card p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <SkeletonBlock className="h-4 w-28" />
+                <SkeletonBlock className="h-5 w-16 rounded-full" />
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {[0, 1, 2, 3].map((field) => (
+                  <SkeletonBlock key={field} className="h-10 w-full" />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       ) : (
         <>
           <div className="grid gap-4 lg:grid-cols-2">

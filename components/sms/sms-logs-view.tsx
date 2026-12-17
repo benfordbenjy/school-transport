@@ -20,6 +20,7 @@ import { useLiveVersion } from "@/lib/use-live-version";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { SkeletonCardList } from "@/components/ui/skeleton";
 import { SmsStatusBadge } from "@/components/ui/sms-status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
@@ -310,9 +311,9 @@ export function SmsLogsView() {
       </div>
 
       {isLoading ? (
-        <p className="rounded-lg border border-line bg-card px-4 py-8 text-center text-sm text-muted">
-          Loading SMS activity...
-        </p>
+        <div aria-busy="true" aria-label="Loading...">
+          <SkeletonCardList count={3} />
+        </div>
       ) : null}
 
       {!isLoading && logs.length === 0 ? (
@@ -343,7 +344,7 @@ export function SmsLogsView() {
             ))}
           </div>
 
-          <section className="space-y-3">
+          <section className="content-fade-in space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-foreground">Queue</h2>
               <span className="text-xs text-muted">
