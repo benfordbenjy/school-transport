@@ -2,13 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import {
-  ArrowRight,
-  Bus,
-  LayoutDashboard,
-  Menu,
-  X,
-} from "lucide-react";
+import { ArrowRight, LayoutDashboard, Menu, X } from "lucide-react";
+import { BrandLogo } from "@/components/icons/brand-logo";
 import { SITE_NAME, SITE_NAV_ITEMS } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -70,9 +65,7 @@ export function LandingNavbar({
     >
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
         <Link href="/" onClick={() => setOpen(false)} className="flex items-center gap-2">
-          <span className="landing-logo flex h-9 w-9 items-center justify-center rounded-lg">
-            <Bus className="h-5 w-5" aria-hidden="true" />
-          </span>
+          <BrandLogo className="h-9 w-9" />
           <span className="text-base font-extrabold tracking-tight text-[#0a1020]">
             {SITE_NAME}
           </span>

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Bus, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { BrandLogo } from "@/components/icons/brand-logo";
 import { SITE_NAME, SITE_WHATSAPP_DISPLAY, SITE_WHATSAPP_URL } from "@/lib/site";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 
@@ -20,13 +21,13 @@ export function AuthCardLayout({
     <div className="flex min-h-full flex-1 items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-5 flex items-center justify-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-paid text-white">
-            {variant === "admin" ? (
+          {variant === "admin" ? (
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-paid text-white">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            ) : (
-              <Bus className="h-5 w-5" aria-hidden="true" />
-            )}
-          </span>
+            </span>
+          ) : (
+            <BrandLogo className="h-10 w-10" />
+          )}
           <span className="text-lg font-extrabold tracking-tight text-foreground">
             {SITE_NAME}
           </span>

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bus } from "lucide-react";
 import { SITE_NAME } from "@/lib/site";
+import { BrandLogo } from "@/components/icons/brand-logo";
 import { cn, initials } from "@/lib/utils";
 import { useOperator } from "@/components/providers/operator-provider";
 import { isActivePath, navItems } from "./nav-config";
@@ -19,9 +19,7 @@ export function Sidebar() {
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-line bg-card md:flex">
       <div className="flex items-center gap-3 px-5 py-5">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-paid text-white">
-          <Bus className="h-5 w-5" aria-hidden="true" />
-        </div>
+        <BrandLogo className="h-10 w-10" />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">
             {businessName}

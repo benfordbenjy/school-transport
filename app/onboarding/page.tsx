@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Bus, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { BrandLogo } from "@/components/icons/brand-logo";
 import { createClient } from "@/lib/supabase/client";
 import { normalizeKenyanPhone } from "@/lib/phone";
 import { Button } from "@/components/ui/button";
@@ -109,9 +110,7 @@ export default function OnboardingPage() {
     <div className="flex min-h-full flex-1 items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-5 flex items-center justify-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-paid text-white">
-            <Bus className="h-5 w-5" aria-hidden="true" />
-          </span>
+          <BrandLogo className="h-10 w-10" />
           <span className="text-lg font-extrabold tracking-tight text-foreground">
             SchoolTransport Pay
           </span>

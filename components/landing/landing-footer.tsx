@@ -1,4 +1,5 @@
-import { Bus, Mail, MapPin, Phone } from "lucide-react";
+import { Mail, MapPin, Phone } from "lucide-react";
+import { BrandLogo } from "@/components/icons/brand-logo";
 import {
   SITE_CONTACT,
   SITE_NAME,
@@ -16,9 +17,7 @@ export function LandingFooter() {
         <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
           <div className="max-w-xs">
             <div className="flex items-center gap-2">
-              <span className="landing-logo flex h-9 w-9 items-center justify-center rounded-lg">
-                <Bus className="h-5 w-5" aria-hidden="true" />
-              </span>
+              <BrandLogo className="h-9 w-9" />
               <span className="text-base font-extrabold tracking-tight text-white">
                 {SITE_NAME}
               </span>
