@@ -46,7 +46,7 @@ export default function SignUpPage() {
         return;
       }
       if (data.session) {
-        router.push("/");
+        router.push("/dashboard");
         router.refresh();
         return;
       }

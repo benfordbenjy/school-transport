@@ -32,7 +32,7 @@ export default function LoginPage() {
         setError(signInError.message);
         return;
       }
-      router.push("/");
+      router.push("/dashboard");
       router.refresh();
     } catch (cause) {
       setError(

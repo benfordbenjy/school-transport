@@ -14,7 +14,7 @@ export interface NavItem {
 }
 
 export const navItems: NavItem[] = [
-  { href: "/", label: "Home", icon: Home },
+  { href: "/dashboard", label: "Home", icon: Home },
   { href: "/children", label: "Children", icon: Users },
   { href: "/sms-logs", label: "SMS Logs", icon: MessageSquareText },
   { href: "/plans", label: "Plans & Billing", icon: CreditCard },

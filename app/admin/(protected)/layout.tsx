@@ -18,7 +18,7 @@ export default async function AdminLayout({
     const { adminRow } = await requirePlatformAdmin();
     adminEmail = adminRow.email;
   } catch {
-    redirect("/");
+    redirect("/dashboard");
   }
 
   return (

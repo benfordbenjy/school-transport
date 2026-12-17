@@ -163,7 +163,7 @@ alter table public.platform_admins enable row level security;
 
 drop policy if exists subscription_plans_select_active on public.subscription_plans;
 create policy subscription_plans_select_active on public.subscription_plans
-for select to authenticated
+for select to anon, authenticated
 using (is_active);
 
 drop policy if exists platform_admins_select_self on public.platform_admins;
@@ -172,7 +172,8 @@ for select to authenticated
 using (user_id = (select auth.uid()));
 
 revoke all on public.subscription_plans, public.platform_admins from anon;
-grant select on public.subscription_plans, public.platform_admins to authenticated;
+grant select on public.platform_admins to authenticated;
+grant select on public.subscription_plans to anon, authenticated;
 
 create table if not exists public.payment_methods (
   id uuid primary key default gen_random_uuid(),

@@ -71,7 +71,9 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  if (!isSignedIn && !isAuthPath(pathname)) {
+  const isPublicPath = pathname === "/" || isAuthPath(pathname);
+
+  if (!isSignedIn && !isPublicPath) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
     redirectUrl.search = "";
@@ -80,7 +82,7 @@ export async function proxy(request: NextRequest) {
 
   if (isSignedIn && (pathname === "/login" || pathname === "/signup")) {
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/";
+    redirectUrl.pathname = "/dashboard";
     redirectUrl.search = "";
     return NextResponse.redirect(redirectUrl);
   }
