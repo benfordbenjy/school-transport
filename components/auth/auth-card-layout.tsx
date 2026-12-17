@@ -20,8 +20,8 @@ export function AuthCardLayout({
   return (
     <div className="flex min-h-full flex-1 items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
-        <div className="mb-5 flex items-center justify-center gap-2.5">
-          <BrandLogo className="h-10 w-10" />
+        <div className="mb-5 flex flex-col items-center gap-2 text-center">
+          <BrandLogo className="h-11 w-11" />
           <span className="text-lg font-extrabold tracking-tight text-foreground">
             {SITE_NAME}
           </span>
@@ -37,8 +37,8 @@ export function AuthCardLayout({
           <h1
             className={
               variant === "admin"
-                ? "mt-3 text-xl font-semibold tracking-tight text-foreground"
-                : "text-2xl font-semibold tracking-tight text-foreground"
+                ? "mt-3 text-xl font-extrabold tracking-tight text-foreground"
+                : "text-2xl font-extrabold tracking-tight text-foreground"
             }
           >
             {title}
