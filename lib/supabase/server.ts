@@ -1,6 +1,11 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/types/database";
+import {
+  REMEMBER_ME_COOKIE,
+  applyRememberPreference,
+  readRememberPreference,
+} from "@/lib/supabase/cookies";
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -19,9 +24,13 @@ export async function createClient() {
         return cookieStore.getAll();
       },
       setAll(cookiesToSet) {
-        for (const { name, value, options } of cookiesToSet) {
+        const preference = readRememberPreference(
+          cookieStore.get(REMEMBER_ME_COOKIE)?.value,
+        );
+        for (const cookie of cookiesToSet) {
+          const adjusted = applyRememberPreference(cookie, preference);
           try {
-            cookieStore.set(name, value, options);
+            cookieStore.set(adjusted.name, adjusted.value, adjusted.options);
           } catch {
             // Server Components cannot set cookies; proxy.ts refreshes the session.
           }

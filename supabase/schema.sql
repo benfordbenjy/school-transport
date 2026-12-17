@@ -495,21 +495,24 @@ security definer
 set search_path = ''
 as $$
 begin
-  insert into public.operators (
-    auth_user_id, business_name, owner_name, phone, email,
-    plan_id, subscription_status, trial_ends_at
-  )
-  values (
-    new.id,
-    coalesce(new.raw_user_meta_data ->> 'business_name', 'My Shuttle'),
-    coalesce(new.raw_user_meta_data ->> 'owner_name', ''),
-    new.raw_user_meta_data ->> 'phone',
-    coalesce(new.email, ''),
-    (select id from public.subscription_plans where name = 'Free Trial' limit 1),
-    'trial',
-    now() + interval '14 days'
-  )
-  on conflict (auth_user_id) do nothing;
+  if new.raw_user_meta_data ->> 'business_name' is not null then
+    insert into public.operators (
+      auth_user_id, business_name, owner_name, phone, email,
+      plan_id, subscription_status, trial_ends_at
+    )
+    values (
+      new.id,
+      coalesce(new.raw_user_meta_data ->> 'business_name', 'My Shuttle'),
+      coalesce(new.raw_user_meta_data ->> 'owner_name', ''),
+      new.raw_user_meta_data ->> 'phone',
+      coalesce(new.email, ''),
+      (select id from public.subscription_plans where name = 'Free Trial' limit 1),
+      'trial',
+      now() + interval '14 days'
+    )
+    on conflict (auth_user_id) do nothing;
+  end if;
+
   return new;
 end;
 $$;

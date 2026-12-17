@@ -1,8 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/types/database";
+import {
+  REMEMBER_ME_COOKIE,
+  applyRememberPreference,
+  readRememberPreference,
+  type AuthCookie,
+} from "@/lib/supabase/cookies";
 
-const AUTH_PATHS = ["/login", "/signup", "/auth"];
+const AUTH_PATHS = [
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
+  "/auth",
+];
 
 function isAuthPath(pathname: string): boolean {
   return AUTH_PATHS.some(
@@ -12,6 +24,7 @@ function isAuthPath(pathname: string): boolean {
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
+  let pendingCookies: AuthCookie[] = [];
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -20,17 +33,24 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
+  const rememberPreference = readRememberPreference(
+    request.cookies.get(REMEMBER_ME_COOKIE)?.value,
+  );
+
   const supabase = createServerClient<Database>(url, anonKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
-        for (const { name, value } of cookiesToSet) {
+        pendingCookies = cookiesToSet.map((cookie) =>
+          applyRememberPreference(cookie, rememberPreference),
+        );
+        for (const { name, value } of pendingCookies) {
           request.cookies.set(name, value);
         }
         response = NextResponse.next({ request });
-        for (const { name, value, options } of cookiesToSet) {
+        for (const { name, value, options } of pendingCookies) {
           response.cookies.set(name, value, options);
         }
       },
@@ -47,26 +67,31 @@ export async function proxy(request: NextRequest) {
     isSignedIn = false;
   }
 
+  function redirectTo(pathname: string): NextResponse {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = pathname;
+    redirectUrl.search = "";
+    const redirectResponse = NextResponse.redirect(redirectUrl);
+    for (const { name, value, options } of pendingCookies) {
+      redirectResponse.cookies.set(name, value, options);
+    }
+    return redirectResponse;
+  }
+
   const { pathname } = request.nextUrl;
   const isAdminLogin = pathname === "/admin/login";
   const isAdminArea = pathname === "/admin" || pathname.startsWith("/admin/");
 
   if (isAdminLogin) {
     if (isSignedIn) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = "/admin";
-      redirectUrl.search = "";
-      return NextResponse.redirect(redirectUrl);
+      return redirectTo("/admin");
     }
     return response;
   }
 
   if (isAdminArea) {
     if (!isSignedIn) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = "/admin/login";
-      redirectUrl.search = "";
-      return NextResponse.redirect(redirectUrl);
+      return redirectTo("/admin/login");
     }
     return response;
   }
@@ -74,17 +99,11 @@ export async function proxy(request: NextRequest) {
   const isPublicPath = pathname === "/" || isAuthPath(pathname);
 
   if (!isSignedIn && !isPublicPath) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/login";
-    redirectUrl.search = "";
-    return NextResponse.redirect(redirectUrl);
+    return redirectTo("/login");
   }
 
   if (isSignedIn && (pathname === "/login" || pathname === "/signup")) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/dashboard";
-    redirectUrl.search = "";
-    return NextResponse.redirect(redirectUrl);
+    return redirectTo("/dashboard");
   }
 
   return response;
