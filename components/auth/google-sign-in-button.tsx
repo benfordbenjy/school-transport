@@ -8,9 +8,11 @@ import { GoogleIcon } from "./google-icon";
 export function GoogleSignInButton({
   intent = "operator",
   rememberMe = true,
+  label = "Continue with Google",
 }: {
   intent?: "operator" | "admin";
   rememberMe?: boolean;
+  label?: string;
 }) {
   const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export function GoogleSignInButton({
         ) : (
           <GoogleIcon className="h-5 w-5" />
         )}
-        Continue with Google
+        {label}
       </button>
       {error ? (
         <p className="mt-1.5 text-xs text-overdue">{error}</p>

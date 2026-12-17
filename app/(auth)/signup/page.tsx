@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ArrowRight } from "lucide-react";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { createClient } from "@/lib/supabase/client";
@@ -75,6 +76,22 @@ export default function SignUpPage() {
       <p className="mt-1 text-sm text-muted">
         Set up your shuttle or school van business in a minute.
       </p>
+
+      <div className="mt-5">
+        <GoogleSignInButton label="Sign up with Google" />
+        <p className="mt-2 text-[11px] leading-5 text-muted">
+          We&apos;ll ask for your shuttle name and phone number on the next
+          step.
+        </p>
+      </div>
+
+      <div className="my-4 flex items-center gap-3">
+        <span className="h-px flex-1 bg-line" />
+        <span className="text-[11px] font-medium tracking-wide text-muted uppercase">
+          or register with email
+        </span>
+        <span className="h-px flex-1 bg-line" />
+      </div>
 
       {error ? (
         <p className="mt-4 rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-xs text-overdue">
