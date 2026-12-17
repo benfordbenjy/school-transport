@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
 import { requirePlatformAdmin } from "@/lib/admin-auth";
+import { BrandLogo } from "@/components/icons/brand-logo";
 import { SignOutButton } from "@/components/layout/sign-out-button";
 import {
   AdminBottomNav,
@@ -26,9 +26,7 @@ export default async function AdminLayout({
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-paid text-white">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            </span>
+          <BrandLogo className="h-9 w-9" />
             <div>
               <p className="text-sm font-semibold text-foreground">
                 Super Admin
