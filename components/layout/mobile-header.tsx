@@ -1,6 +1,7 @@
 "use client";
 
 import { Bus } from "lucide-react";
+import { SITE_NAME } from "@/lib/site";
 import { useOperator } from "@/components/providers/operator-provider";
 import { SignOutButton } from "./sign-out-button";
 
@@ -16,7 +17,9 @@ export function MobileHeader() {
         <p className="truncate text-sm font-semibold text-foreground">
           {operator?.business_name ?? "Your shuttle"}
         </p>
-        <p className="text-[11px] text-muted">Operator workspace</p>
+        <p className="text-[11px] font-extrabold tracking-tight text-foreground">
+          {SITE_NAME}
+        </p>
       </div>
       <SignOutButton className="h-12 shrink-0" />
     </header>

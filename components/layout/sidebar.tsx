@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bus } from "lucide-react";
+import { SITE_NAME } from "@/lib/site";
 import { cn, initials } from "@/lib/utils";
 import { useOperator } from "@/components/providers/operator-provider";
 import { isActivePath, navItems } from "./nav-config";
@@ -25,7 +26,9 @@ export function Sidebar() {
           <p className="truncate text-sm font-semibold text-foreground">
             {businessName}
           </p>
-          <p className="text-xs text-muted">School transport</p>
+          <p className="text-xs font-extrabold tracking-tight text-foreground">
+            {SITE_NAME}
+          </p>
         </div>
       </div>
 

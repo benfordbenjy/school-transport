@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MessageCircle } from "lucide-react";
 import { LandingNavbar } from "@/components/landing/landing-navbar";
 import { HeroSection } from "@/components/landing/hero-section";
 import { BeforeAfterSection } from "@/components/landing/before-after";
@@ -10,12 +11,16 @@ import { FaqSection } from "@/components/landing/faq-section";
 import { FinalCtaSection } from "@/components/landing/final-cta";
 import { LandingFooter } from "@/components/landing/landing-footer";
 import { createClient } from "@/lib/supabase/server";
-import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
+import {
+  SITE_DESCRIPTION,
+  SITE_WHATSAPP_DISPLAY,
+  SITE_WHATSAPP_URL,
+} from "@/lib/site";
 import type { SubscriptionPlanRow } from "@/types/database";
 
 export const metadata: Metadata = {
-  title: `${SITE_NAME} - School transport fees, M-Pesa and parent SMS`,
-  description: SITE_TAGLINE,
+  title: "School transport fees, M-Pesa & parent SMS",
+  description: SITE_DESCRIPTION,
 };
 
 export default async function LandingPage() {
@@ -39,9 +44,13 @@ export default async function LandingPage() {
   }
 
   return (
-    <>
+    <div className="landing-theme flex min-h-full flex-1 flex-col">
+      <link
+        href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800&display=swap"
+        rel="stylesheet"
+      />
       <LandingNavbar isAuthenticated={isAuthenticated} />
-      <main>
+      <main className="flex-1">
         <HeroSection />
         <BeforeAfterSection />
         <FeaturesSection />
@@ -52,6 +61,18 @@ export default async function LandingPage() {
         <FinalCtaSection />
       </main>
       <LandingFooter />
-    </>
+      <a
+        href={SITE_WHATSAPP_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`WhatsApp support ${SITE_WHATSAPP_DISPLAY}`}
+        className="fixed right-4 bottom-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[#10b981] text-white shadow-lg transition-colors hover:bg-[#059669] md:w-auto md:gap-2 md:px-4"
+      >
+        <MessageCircle className="h-5 w-5" aria-hidden="true" />
+        <span className="hidden text-sm font-semibold md:inline">
+          WhatsApp support
+        </span>
+      </a>
+    </div>
   );
 }

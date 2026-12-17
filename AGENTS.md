@@ -91,3 +91,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Landing page theme
+
+The public landing page (/) deliberately mirrors the exact color palette and navigation styling of https://www.biasharaerp.com/ (tokens are scoped under .landing-theme in pp/globals.css: navy #060b18 / #0f1729 / #162033, surface #f4f7fc, alt surface #e8eef8, text #0a1020, muted #5a6478, primary blue #3b6cf4, deep blue #2563eb, cyan #22d3ee, emerald #10b981, amber #f59e0b, rose #f43f5e, footer gradient #0f172a -> #1e3a8a -> #0b1528). The daylight-only palette rule applies to the authenticated operator and admin apps, not to the public landing page.

@@ -30,8 +30,8 @@ export function LandingNavbar({
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 bg-card/90 backdrop-blur-sm transition-colors",
-        scrolled ? "border-b border-line" : "border-b border-transparent",
+        "landing-nav sticky top-0 z-50 transition-shadow",
+        scrolled && "landing-nav-scrolled",
       )}
     >
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
@@ -40,10 +40,10 @@ export function LandingNavbar({
           onClick={() => setOpen(false)}
           className="flex items-center gap-2"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-paid text-white">
+          <span className="landing-logo flex h-9 w-9 items-center justify-center rounded-lg">
             <Bus className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className="text-sm font-semibold tracking-tight text-foreground">
+          <span className="text-base font-extrabold tracking-tight text-[#0a1020]">
             {SITE_NAME}
           </span>
         </Link>
@@ -55,7 +55,7 @@ export function LandingNavbar({
               <a
                 key={item.href}
                 href={item.href}
-                className="flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium text-muted hover:bg-background hover:text-foreground"
+                className="flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold text-[#5a6478] transition-colors hover:bg-[#0f172a0a] hover:text-[#0a1020]"
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 {item.label}
@@ -68,7 +68,7 @@ export function LandingNavbar({
           {isAuthenticated ? (
             <Link
               href="/dashboard"
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-foreground px-4 text-sm font-medium text-white hover:bg-foreground/90"
+              className="landing-btn-primary inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold"
             >
               <LayoutDashboard className="h-4 w-4" />
               Open Dashboard
@@ -77,14 +77,14 @@ export function LandingNavbar({
             <>
               <Link
                 href="/login"
-                className="inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-foreground hover:bg-background"
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#5a6478] transition-colors hover:bg-[#0f172a0a] hover:text-[#0a1020]"
               >
                 <LogIn className="h-4 w-4" />
                 Log In
               </Link>
               <Link
                 href="/signup"
-                className="inline-flex h-10 items-center gap-1.5 rounded-md bg-foreground px-4 text-sm font-medium text-white hover:bg-foreground/90"
+                className="landing-btn-primary inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold"
               >
                 Start Free Trial
                 <ArrowRight className="h-4 w-4" />
@@ -98,18 +98,14 @@ export function LandingNavbar({
           onClick={() => setOpen((previous) => !previous)}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
-          className="flex h-12 w-12 items-center justify-center rounded-md text-foreground hover:bg-background lg:hidden"
+          className="flex h-12 w-12 items-center justify-center rounded-md text-[#0a1020] hover:bg-[#f4f7fc] lg:hidden"
         >
-          {open ? (
-            <X className="h-5 w-5" />
-          ) : (
-            <Menu className="h-5 w-5" />
-          )}
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {open ? (
-        <div className="border-t border-line bg-card px-4 pb-4 lg:hidden">
+        <div className="border-t border-[rgba(15,23,42,0.07)] bg-white px-4 pb-4 lg:hidden">
           <nav className="flex flex-col py-2" aria-label="Landing mobile">
             {SITE_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -118,9 +114,9 @@ export function LandingNavbar({
                   key={item.href}
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-medium text-foreground hover:bg-background"
+                  className="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-semibold text-[#0a1020] hover:bg-[#f4f7fc]"
                 >
-                  <Icon className="h-4 w-4 text-muted" aria-hidden="true" />
+                  <Icon className="h-4 w-4 text-[#5a6478]" aria-hidden="true" />
                   {item.label}
                 </a>
               );
@@ -130,7 +126,7 @@ export function LandingNavbar({
             {isAuthenticated ? (
               <Link
                 href="/dashboard"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-foreground text-sm font-medium text-white"
+                className="landing-btn-primary flex h-12 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold"
               >
                 <LayoutDashboard className="h-4 w-4" />
                 Open Dashboard
@@ -139,14 +135,14 @@ export function LandingNavbar({
               <>
                 <Link
                   href="/login"
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-md border border-line text-sm font-medium text-foreground"
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-sm font-semibold text-[#0a1020]"
                 >
                   <LogIn className="h-4 w-4" />
                   Log In
                 </Link>
                 <Link
                   href="/signup"
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-foreground text-sm font-medium text-white"
+                  className="landing-btn-primary flex h-12 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold"
                 >
                   Start Free Trial
                   <ArrowRight className="h-4 w-4" />

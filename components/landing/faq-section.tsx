@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageCircle } from "lucide-react";
+import { SITE_WHATSAPP_DISPLAY, SITE_WHATSAPP_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 const faqs = [
@@ -43,18 +44,18 @@ export function FaqSection() {
   return (
     <section
       id="faq"
-      className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-10 md:px-8 md:py-14"
+      className="landing-section-alt mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-10 md:px-8 md:py-14"
     >
       <div className="max-w-2xl">
-        <p className="text-xs font-medium tracking-wide text-paid uppercase">
+        <p className="text-xs font-bold tracking-wide text-[#2563eb] uppercase">
           FAQ
         </p>
-        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
+        <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[#0a1020] md:text-3xl">
           Practical questions from shuttle owners
         </h2>
       </div>
 
-      <div className="mt-6 divide-y divide-line rounded-xl border border-line bg-card">
+      <div className="landing-card mt-6 divide-y divide-[rgba(15,23,42,0.07)] rounded-2xl">
         {faqs.map((faq, index) => {
           const isOpen = open === index;
           return (
@@ -63,19 +64,19 @@ export function FaqSection() {
                 type="button"
                 onClick={() => setOpen(isOpen ? null : index)}
                 aria-expanded={isOpen}
-                className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium text-foreground"
+                className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-bold text-[#0a1020]"
               >
                 {faq.question}
                 <ChevronDown
                   className={cn(
-                    "h-4 w-4 shrink-0 text-muted transition-transform",
+                    "h-4 w-4 shrink-0 text-[#5a6478] transition-transform",
                     isOpen && "rotate-180",
                   )}
                   aria-hidden="true"
                 />
               </button>
               {isOpen ? (
-                <p className="landing-rise px-4 pb-4 text-sm leading-6 text-muted">
+                <p className="landing-rise px-4 pb-4 text-sm leading-6 text-[#5a6478]">
                   {faq.answer}
                 </p>
               ) : null}
@@ -83,6 +84,20 @@ export function FaqSection() {
           );
         })}
       </div>
+
+      <p className="mt-4 flex flex-wrap items-center gap-1.5 text-xs text-[#5a6478]">
+        <MessageCircle className="h-3.5 w-3.5 text-[#10b981]" />
+        Still stuck? WhatsApp support on{" "}
+        <a
+          href={SITE_WHATSAPP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-[#2563eb] hover:underline"
+        >
+          {SITE_WHATSAPP_DISPLAY}
+        </a>
+        .
+      </p>
     </section>
   );
 }

@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, Lock } from "lucide-react";
+import { ArrowRight, Check, Lock, MessageCircle } from "lucide-react";
 import type {
   PaidBillingCycle,
   SubscriptionPlanRow,
 } from "@/types/database";
 import { formatKes } from "@/lib/format";
+import { SITE_WHATSAPP_DISPLAY, SITE_WHATSAPP_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 function cyclePrice(
@@ -44,18 +45,18 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
     >
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="max-w-2xl">
-          <p className="text-xs font-medium tracking-wide text-paid uppercase">
+          <p className="text-xs font-bold tracking-wide text-[#2563eb] uppercase">
             Pricing
           </p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
+          <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[#0a1020] md:text-3xl">
             Simple plans for every fleet size
           </h2>
-          <p className="mt-2 text-sm leading-6 text-muted">
+          <p className="mt-2 text-sm leading-6 text-[#5a6478]">
             Live prices from the platform. Every account starts with a 14-day
             free trial.
           </p>
         </div>
-        <div className="inline-flex self-start rounded-full border border-line bg-card p-1 md:self-auto">
+        <div className="inline-flex self-start rounded-full border border-[rgba(15,23,42,0.12)] bg-white p-1 md:self-auto">
           {(["monthly", "termly"] as const).map((option) => (
             <button
               key={option}
@@ -63,10 +64,10 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
               onClick={() => setCycle(option)}
               aria-pressed={cycle === option}
               className={cn(
-                "h-10 rounded-full px-4 text-xs font-medium capitalize transition-colors",
+                "h-10 rounded-full px-4 text-xs font-semibold capitalize transition-colors",
                 cycle === option
-                  ? "bg-paid text-white"
-                  : "text-muted hover:text-foreground",
+                  ? "bg-[#3b6cf4] text-white"
+                  : "text-[#5a6478] hover:text-[#0a1020]",
               )}
             >
               {option === "monthly" ? "Monthly (30 Days)" : "Termly (100 Days)"}
@@ -80,18 +81,18 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
           {fallbackTiers.map((tier) => (
             <article
               key={tier.name}
-              className="flex flex-col rounded-xl border border-line bg-card p-5"
+              className="landing-card flex flex-col rounded-2xl p-5"
             >
-              <h3 className="text-sm font-semibold text-foreground">
+              <h3 className="text-sm font-extrabold text-[#0a1020]">
                 {tier.name}
               </h3>
-              <p className="mt-1 text-xs text-muted">{tier.note}</p>
-              <p className="mt-3 text-lg font-semibold text-foreground">
+              <p className="mt-1 text-xs text-[#5a6478]">{tier.note}</p>
+              <p className="mt-3 text-lg font-bold text-[#0a1020]">
                 Ask for pricing
               </p>
               <Link
                 href="/signup"
-                className="mt-5 flex h-12 items-center justify-center gap-2 rounded-md border border-line text-sm font-medium text-foreground hover:bg-background"
+                className="mt-5 flex h-12 items-center justify-center gap-2 rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-sm font-semibold text-[#0a1020] hover:bg-[#f4f7fc]"
               >
                 Start free trial
                 <ArrowRight className="h-4 w-4" />
@@ -107,24 +108,24 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
             return (
               <article
                 key={plan.id}
-                className="flex flex-col rounded-xl border border-line bg-card p-5"
+                className="landing-card flex flex-col rounded-2xl p-5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">
+                  <h3 className="text-sm font-extrabold text-[#0a1020]">
                     {plan.name}
                   </h3>
                   {plan.is_default ? (
-                    <span className="rounded-full border border-paid/20 bg-paid/10 px-2.5 py-0.5 text-[11px] font-medium text-paid">
+                    <span className="rounded-full border border-[#3b6cf426] bg-[#3b6cf414] px-2.5 py-0.5 text-[11px] font-semibold text-[#2563eb]">
                       Most popular
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-3 text-2xl font-semibold tabular-nums text-foreground">
+                <p className="mt-3 text-2xl font-extrabold tabular-nums text-[#0a1020]">
                   {unavailable
                     ? "Not offered"
                     : formatKes(cyclePrice(plan, cycle))}
                   {unavailable ? null : (
-                    <span className="text-xs font-normal text-muted">
+                    <span className="text-xs font-medium text-[#5a6478]">
                       {" "}
                       /{" "}
                       {cycle === "monthly"
@@ -134,17 +135,17 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
                   )}
                 </p>
                 {cycle === "termly" && termSavings(plan) > 0 ? (
-                  <p className="mt-1 text-xs font-medium text-paid">
+                  <p className="mt-1 text-xs font-semibold text-[#059669]">
                     Save {formatKes(termSavings(plan))} vs monthly
                   </p>
                 ) : null}
-                <ul className="mt-4 flex-1 space-y-1.5 text-sm text-muted">
+                <ul className="mt-4 flex-1 space-y-1.5 text-sm text-[#5a6478]">
                   <li>{plan.max_children} children</li>
                   <li>{plan.max_routes} routes / vehicles</li>
                   <li>{plan.monthly_sms_limit} SMS / month</li>
                   <li className="flex items-center gap-1.5">
                     {plan.automated_sms_enabled ? (
-                      <Check className="h-3.5 w-3.5 text-paid" />
+                      <Check className="h-3.5 w-3.5 text-[#10b981]" />
                     ) : (
                       <Lock className="h-3.5 w-3.5" />
                     )}
@@ -154,7 +155,7 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
                 </ul>
                 <Link
                   href="/signup"
-                  className="mt-5 flex h-12 items-center justify-center gap-2 rounded-md bg-foreground text-sm font-medium text-white hover:bg-foreground/90"
+                  className="landing-btn-primary mt-5 flex h-12 items-center justify-center gap-2 rounded-lg text-sm font-semibold"
                 >
                   Start Free Trial
                   <ArrowRight className="h-4 w-4" />
@@ -164,6 +165,20 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
           })}
         </div>
       )}
+
+      <p className="mt-4 flex flex-wrap items-center gap-1.5 text-xs text-[#5a6478]">
+        <MessageCircle className="h-3.5 w-3.5 text-[#10b981]" />
+        Questions about a plan? WhatsApp support on{" "}
+        <a
+          href={SITE_WHATSAPP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-[#2563eb] hover:underline"
+        >
+          {SITE_WHATSAPP_DISPLAY}
+        </a>
+        .
+      </p>
     </section>
   );
 }

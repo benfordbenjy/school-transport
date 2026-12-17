@@ -43,16 +43,16 @@ export function FeaturesSection() {
   return (
     <section
       id="features"
-      className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-10 md:px-8 md:py-14"
+      className="landing-section-alt mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-10 md:px-8 md:py-14"
     >
       <div className="max-w-2xl">
-        <p className="text-xs font-medium tracking-wide text-paid uppercase">
+        <p className="text-xs font-bold tracking-wide text-[#2563eb] uppercase">
           Features
         </p>
-        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
+        <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[#0a1020] md:text-3xl">
           Everything the platform does
         </h2>
-        <p className="mt-2 text-sm leading-6 text-muted">
+        <p className="mt-2 text-sm leading-6 text-[#5a6478]">
           Built for Kenyan shuttle and school van owners - no parent logins,
           no spreadsheets, no separate SMS provider to configure.
         </p>
@@ -64,25 +64,25 @@ export function FeaturesSection() {
           return (
             <article
               key={feature.title}
-              className="rounded-xl border border-line bg-card p-5"
+              className="landing-card rounded-2xl p-5"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-paid/10 text-paid">
+              <span className="landing-icon-tile flex h-10 w-10 items-center justify-center rounded-lg">
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h3 className="mt-3 text-base font-semibold text-foreground">
+              <h3 className="mt-3 text-base font-extrabold tracking-tight text-[#0a1020]">
                 {feature.title}
               </h3>
-              <p className="mt-1 text-sm leading-6 text-muted">
+              <p className="mt-1 text-sm leading-6 text-[#5a6478]">
                 {feature.description}
               </p>
               <ul className="mt-3 space-y-1.5">
                 {feature.points.map((point) => (
                   <li
                     key={point}
-                    className="flex items-start gap-2 text-sm text-muted"
+                    className="flex items-start gap-2 text-sm text-[#5a6478]"
                   >
                     <Check
-                      className="mt-0.5 h-4 w-4 shrink-0 text-paid"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#10b981]"
                       aria-hidden="true"
                     />
                     {point}

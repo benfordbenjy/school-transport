@@ -109,3 +109,120 @@ html {
     animation: none;
   }
 }
+
+.landing-theme {
+  --landing-navy: #060b18;
+  --landing-navy-mid: #0f1729;
+  --landing-navy-soft: #162033;
+  --landing-surface: #f4f7fc;
+  --landing-surface-2: #e8eef8;
+  --landing-card: #ffffff;
+  --landing-text: #0a1020;
+  --landing-muted: #5a6478;
+  --landing-muted-light: #8b95a8;
+  --landing-blue: #3b6cf4;
+  --landing-blue-deep: #2563eb;
+  --landing-signature-blue: #2b67f6;
+  --landing-cyan: #22d3ee;
+  --landing-emerald: #10b981;
+  --landing-amber: #f59e0b;
+  --landing-rose: #f43f5e;
+  --landing-border: rgba(15, 23, 42, 0.07);
+  --landing-border-strong: rgba(15, 23, 42, 0.12);
+  --landing-shadow: 0 4px 24px rgba(12, 18, 36, 0.06);
+  --landing-shadow-lg: 0 24px 64px rgba(12, 18, 36, 0.12);
+  --landing-font: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  background: var(--landing-surface);
+  color: var(--landing-text);
+  font-family: var(--landing-font);
+}
+
+.landing-nav {
+  background: #ffffffc7;
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.landing-nav-scrolled {
+  background: #fffffff5;
+  border-bottom-color: #0f172a14;
+  box-shadow: 0 10px 40px #060b1812;
+}
+
+.landing-hero {
+  background:
+    radial-gradient(1200px 340px at 16% -8%, rgba(59, 130, 246, 0.34), transparent 58%),
+    radial-gradient(920px 280px at 82% 0%, rgba(34, 211, 238, 0.2), transparent 50%),
+    radial-gradient(760px 220px at 50% 100%, rgba(79, 70, 229, 0.22), transparent 52%),
+    linear-gradient(135deg, #040b1d, #071634 24%, #0a1f4d 52%, #071632 78%, #040916);
+  color: #f1f5f9;
+}
+
+.landing-card {
+  background: var(--landing-card);
+  border: 1px solid var(--landing-border);
+  box-shadow: var(--landing-shadow);
+}
+
+.landing-btn-primary {
+  background: linear-gradient(135deg, var(--landing-blue) 0%, var(--landing-blue-deep) 100%);
+  color: #fff;
+  box-shadow: 0 8px 28px #3b6cf466;
+}
+
+.landing-btn-primary:hover {
+  box-shadow: 0 12px 36px #3b6cf480;
+}
+
+.landing-btn-ghost {
+  background: #fff;
+  color: var(--landing-text);
+  border: 1px solid var(--landing-border-strong);
+  box-shadow: var(--landing-shadow);
+}
+
+.landing-cta {
+  background: linear-gradient(135deg, var(--landing-navy) 0%, #1e3a5f 50%, var(--landing-navy-soft) 100%);
+  color: #f8fafc;
+}
+
+.landing-footer {
+  background: linear-gradient(155deg, #0f172a, #1e3a8a 55%, #0b1528);
+  color: #cbd5e1;
+}
+
+.landing-section-alt {
+  background: var(--landing-surface-2);
+}
+
+.landing-logo {
+  background: linear-gradient(135deg, var(--landing-blue), var(--landing-blue-deep));
+  color: #fff;
+}
+
+.landing-icon-tile {
+  background: #3b6cf414;
+  color: var(--landing-blue-deep);
+}
+
+.landing-btn-light {
+  background: #fff;
+  color: var(--landing-navy);
+  box-shadow: 0 8px 32px #00000026;
+}
+
+.landing-btn-outline-light {
+  border: 1px solid #ffffff59;
+  background: #ffffff14;
+  color: #fff;
+}
+
+.landing-btn-outline-light:hover {
+  background: #ffffff26;
+  border-color: #ffffff80;
+}
+
+.landing-footer-heading {
+  color: #fbbf24;
+}

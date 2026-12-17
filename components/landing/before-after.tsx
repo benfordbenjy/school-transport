@@ -26,11 +26,11 @@ export function BeforeAfterSection() {
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-10 md:px-8 md:py-14">
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-line bg-card p-5">
-          <p className="text-xs font-medium tracking-wide text-overdue uppercase">
+        <div className="landing-card rounded-2xl p-5">
+          <p className="text-xs font-bold tracking-wide text-[#e11d48] uppercase">
             Before
           </p>
-          <h2 className="mt-1 text-lg font-semibold text-foreground">
+          <h2 className="mt-1 text-lg font-extrabold tracking-tight text-[#0a1020]">
             Manual fee chasing
           </h2>
           <ul className="mt-3 space-y-2.5">
@@ -39,10 +39,10 @@ export function BeforeAfterSection() {
               return (
                 <li
                   key={item.text}
-                  className="flex items-center gap-2 text-sm text-muted"
+                  className="flex items-center gap-2 text-sm text-[#5a6478]"
                 >
                   <Icon
-                    className="h-4 w-4 shrink-0 text-overdue"
+                    className="h-4 w-4 shrink-0 text-[#e11d48]"
                     aria-hidden="true"
                   />
                   {item.text}
@@ -52,11 +52,11 @@ export function BeforeAfterSection() {
           </ul>
         </div>
 
-        <div className="rounded-xl border border-paid/30 bg-card p-5">
-          <p className="text-xs font-medium tracking-wide text-paid uppercase">
+        <div className="landing-card rounded-2xl border-[#10b98159] p-5">
+          <p className="text-xs font-bold tracking-wide text-[#059669] uppercase">
             After
           </p>
-          <h2 className="mt-1 text-lg font-semibold text-foreground">
+          <h2 className="mt-1 text-lg font-extrabold tracking-tight text-[#0a1020]">
             One calm workspace
           </h2>
           <ul className="mt-3 space-y-2.5">
@@ -65,10 +65,10 @@ export function BeforeAfterSection() {
               return (
                 <li
                   key={item.text}
-                  className="flex items-center gap-2 text-sm text-muted"
+                  className="flex items-center gap-2 text-sm text-[#5a6478]"
                 >
                   <Icon
-                    className="h-4 w-4 shrink-0 text-paid"
+                    className="h-4 w-4 shrink-0 text-[#10b981]"
                     aria-hidden="true"
                   />
                   {item.text}

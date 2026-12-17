@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Bus } from "lucide-react";
+import { SITE_NAME } from "@/lib/site";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -9,8 +10,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <Bus className="h-5 w-5" aria-hidden="true" />
         </div>
         <div>
-          <p className="text-sm font-semibold text-foreground">
-            School Transport
+          <p className="text-base font-extrabold tracking-tight text-foreground">
+            {SITE_NAME}
           </p>
           <p className="text-xs text-muted">Transport provider workspace</p>
         </div>
