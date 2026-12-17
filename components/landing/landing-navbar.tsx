@@ -6,12 +6,18 @@ import {
   ArrowRight,
   Bus,
   LayoutDashboard,
-  LogIn,
   Menu,
   X,
 } from "lucide-react";
 import { SITE_NAME, SITE_NAV_ITEMS } from "@/lib/site";
 import { cn } from "@/lib/utils";
+
+const linkBase =
+  "flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all";
+const linkIdle =
+  "text-[#5a6478] hover:bg-[#3b6cf414] hover:text-[#0a1020] hover:shadow-[0_0_14px_rgba(59,108,244,0.2)]";
+const linkActive =
+  "bg-[#3b6cf41f] text-[#2563eb] shadow-[0_0_18px_rgba(59,108,244,0.35)]";
 
 export function LandingNavbar({
   isAuthenticated,
@@ -20,11 +26,39 @@ export function LandingNavbar({
 }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [activeHref, setActiveHref] = useState<string | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const sections = SITE_NAV_ITEMS.map((item) => ({
+      href: item.href,
+      element: document.querySelector<HTMLElement>(item.href),
+    })).filter(
+      (entry): entry is { href: string; element: HTMLElement } =>
+        entry.element !== null,
+    );
+    if (sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        const match = sections.find(
+          (section) => section.element === visible.target,
+        );
+        if (match) setActiveHref(match.href);
+      },
+      { rootMargin: "-20% 0px -60% 0px", threshold: [0.1, 0.5] },
+    );
+    for (const section of sections) observer.observe(section.element);
+    return () => observer.disconnect();
   }, []);
 
   return (
@@ -48,23 +82,32 @@ export function LandingNavbar({
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Landing">
-          {SITE_NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <a
-                key={item.href}
-                href={item.href}
-                className="flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold text-[#5a6478] transition-colors hover:bg-[#0f172a0a] hover:text-[#0a1020]"
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {item.label}
-              </a>
-            );
-          })}
-        </nav>
-
         <div className="hidden items-center gap-2 lg:flex">
+          <div className="flex items-center gap-1 rounded-full border border-[#3b6cf426] bg-[#3b6cf40d] p-1">
+            {SITE_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  aria-current={activeHref === item.href ? "true" : undefined}
+                  className={cn(
+                    linkBase,
+                    activeHref === item.href ? linkActive : linkIdle,
+                  )}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {item.label}
+                </a>
+              );
+            })}
+            {!isAuthenticated ? (
+              <Link href="/login" className={cn(linkBase, linkIdle)}>
+                Log In
+              </Link>
+            ) : null}
+          </div>
+
           {isAuthenticated ? (
             <Link
               href="/dashboard"
@@ -74,22 +117,13 @@ export function LandingNavbar({
               Open Dashboard
             </Link>
           ) : (
-            <>
-              <Link
-                href="/login"
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#5a6478] transition-colors hover:bg-[#0f172a0a] hover:text-[#0a1020]"
-              >
-                <LogIn className="h-4 w-4" />
-                Log In
-              </Link>
-              <Link
-                href="/signup"
-                className="landing-btn-primary inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold"
-              >
-                Start Free Trial
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </>
+            <Link
+              href="/signup"
+              className="landing-btn-primary inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold"
+            >
+              Start Free Trial
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           )}
         </div>
 
@@ -114,7 +148,13 @@ export function LandingNavbar({
                   key={item.href}
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-semibold text-[#0a1020] hover:bg-[#f4f7fc]"
+                  aria-current={activeHref === item.href ? "true" : undefined}
+                  className={cn(
+                    "flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-semibold",
+                    activeHref === item.href
+                      ? "bg-[#3b6cf41f] text-[#2563eb]"
+                      : "text-[#0a1020] hover:bg-[#f4f7fc]",
+                  )}
                 >
                   <Icon className="h-4 w-4 text-[#5a6478]" aria-hidden="true" />
                   {item.label}
@@ -135,9 +175,8 @@ export function LandingNavbar({
               <>
                 <Link
                   href="/login"
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-sm font-semibold text-[#0a1020]"
+                  className="flex h-12 w-full items-center justify-center rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-sm font-semibold text-[#0a1020]"
                 >
-                  <LogIn className="h-4 w-4" />
                   Log In
                 </Link>
                 <Link

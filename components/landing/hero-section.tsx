@@ -12,7 +12,6 @@ import {
   Smartphone,
 } from "lucide-react";
 import { formatKes } from "@/lib/format";
-import { SITE_NAME } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 type PreviewStatus = "CLEARED" | "PARTIAL" | "OVERDUE";
@@ -57,14 +56,7 @@ export function HeroSection() {
     <section className="landing-hero relative overflow-hidden px-4 pt-12 pb-14 md:px-8 md:pt-20 md:pb-20">
       <div className="mx-auto grid w-full max-w-6xl gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div className="landing-rise">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-[#93c5fd]">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="font-extrabold tracking-tight text-white">
-              {SITE_NAME}
-            </span>
-            · Operator-only
-          </span>
-          <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-white md:text-5xl md:leading-[1.08]">
+          <h1 className="text-3xl font-extrabold tracking-tight text-white md:text-5xl md:leading-[1.08]">
             Stop chasing parents for school transport fees.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-6 text-[#94a3b8] md:text-base md:leading-7">
