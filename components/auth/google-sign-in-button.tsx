@@ -48,12 +48,11 @@ export function GoogleSignInButton({
         disabled={redirecting}
         className="flex h-12 w-full items-center justify-center gap-3 rounded-md border border-[#747775] bg-white px-4 text-sm font-medium text-[#1F1F1F] transition-colors hover:bg-[#f8f9fa] disabled:opacity-70"
       >
-        {redirecting ? (
-          <Loader2 className="h-5 w-5 animate-spin text-[#4285F4]" />
-        ) : (
-          <GoogleIcon className="h-5 w-5" />
-        )}
+        <GoogleIcon className="h-5 w-5 shrink-0" />
         {label}
+        {redirecting ? (
+          <Loader2 className="h-4 w-4 animate-spin text-[#4285F4]" />
+        ) : null}
       </button>
       {error ? (
         <p className="mt-1.5 text-xs text-overdue">{error}</p>
