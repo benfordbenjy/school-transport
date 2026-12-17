@@ -110,16 +110,9 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
                 key={plan.id}
                 className="landing-card flex flex-col rounded-2xl p-5"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-extrabold text-[#0a1020]">
-                    {plan.name}
-                  </h3>
-                  {plan.is_default ? (
-                    <span className="rounded-full border border-[#3b6cf426] bg-[#3b6cf414] px-2.5 py-0.5 text-[11px] font-semibold text-[#2563eb]">
-                      Most popular
-                    </span>
-                  ) : null}
-                </div>
+                <h3 className="text-sm font-extrabold text-[#0a1020]">
+                  {plan.name}
+                </h3>
                 <p className="mt-3 text-2xl font-extrabold tabular-nums text-[#0a1020]">
                   {unavailable
                     ? "Not offered"
