@@ -152,14 +152,14 @@ export function GoogleSignInButton({
         onReady={() => setScriptReady(true)}
         onError={() => setScriptError(true)}
       />
-      <div className="relative">
+      <div className="relative h-12 w-full overflow-hidden">
         <div
           ref={containerRef}
-          className="flex min-h-12 w-full items-center justify-center"
+          className="flex h-12 w-full items-center justify-center"
         />
         {!rendered && !scriptError ? (
           <div
-            className="skeleton absolute inset-0 h-12 w-full rounded-md"
+            className="absolute inset-0 h-12 w-full rounded-md bg-[#ECEAE4]"
             aria-hidden="true"
           />
         ) : null}
