@@ -29,7 +29,7 @@ export function GoogleSignInButton({
   const containerRef = useRef<HTMLDivElement>(null);
   const [scriptReady, setScriptReady] = useState(false);
   const [scriptError, setScriptError] = useState(false);
-  const [rendered, setRendered] = useState(false);
+
   const [exchanging, setExchanging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -125,7 +125,6 @@ export function GoogleSignInButton({
         logo_alignment: "left",
         width,
       });
-      setRendered(true);
     }
 
     void setup();
@@ -157,12 +156,6 @@ export function GoogleSignInButton({
           ref={containerRef}
           className="flex h-12 w-full items-center justify-center"
         />
-        {!rendered && !scriptError ? (
-          <div
-            className="absolute inset-0 h-12 w-full rounded-md bg-[#ECEAE4]"
-            aria-hidden="true"
-          />
-        ) : null}
         {exchanging ? (
           <div
             className="absolute inset-0 flex items-center justify-center rounded-md bg-white/80"
