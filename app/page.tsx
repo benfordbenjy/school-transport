@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { MessageCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { LandingNavbar } from "@/components/landing/landing-navbar";
 import { HeroSection } from "@/components/landing/hero-section";
 import { BeforeAfterSection } from "@/components/landing/before-after";
@@ -66,9 +66,9 @@ export default async function LandingPage() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`WhatsApp support ${SITE_WHATSAPP_DISPLAY}`}
-        className="fixed right-4 bottom-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[#10b981] text-white shadow-lg transition-colors hover:bg-[#059669] md:w-auto md:gap-2 md:px-4"
+        className="fixed right-4 bottom-4 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white text-[#0a1020] shadow-lg transition-colors hover:bg-[#f4f7fc] md:w-auto md:gap-2 md:px-4"
       >
-        <MessageCircle className="h-5 w-5" aria-hidden="true" />
+        <WhatsAppIcon className="h-5 w-5" />
         <span className="hidden text-sm font-semibold md:inline">
           WhatsApp support
         </span>

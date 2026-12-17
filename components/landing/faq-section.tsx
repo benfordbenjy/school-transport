@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, MessageCircle } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { SITE_WHATSAPP_DISPLAY, SITE_WHATSAPP_URL } from "@/lib/site";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { cn } from "@/lib/utils";
 
 const faqs = [
@@ -86,7 +87,7 @@ export function FaqSection() {
       </div>
 
       <p className="mt-4 flex flex-wrap items-center gap-1.5 text-xs text-[#5a6478]">
-        <MessageCircle className="h-3.5 w-3.5 text-[#10b981]" />
+        <WhatsAppIcon className="h-3.5 w-3.5" />
         Still stuck? WhatsApp support on{" "}
         <a
           href={SITE_WHATSAPP_URL}

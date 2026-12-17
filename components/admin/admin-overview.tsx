@@ -756,8 +756,8 @@ export function AdminOverviewView() {
                     onChange={(event) => setTrialDate(event.target.value)}
                   />
                   <p className="text-[11px] text-muted">
-                    Must be after the current expiry - early renewals never
-                    lose paid days.
+                    Sets the exact expiry date, earlier or later than the
+                    current one.
                   </p>
                 </div>
                 <Button

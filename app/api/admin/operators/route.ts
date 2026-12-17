@@ -224,16 +224,9 @@ export async function POST(request: Request) {
           { status: 400 },
         );
       }
-      const current = operator.subscription_expires_at ?? operator.trial_ends_at;
-      const base = Math.max(
-        Date.now(),
-        current ? new Date(current).getTime() : 0,
-      );
-      if (requested.getTime() <= base) {
+      if (requested.getTime() <= Date.now()) {
         return NextResponse.json(
-          {
-            error: `Choose a date after the current expiry (${new Date(base).toISOString().slice(0, 10)}).`,
-          },
+          { error: "Choose a future expiry date." },
           { status: 400 },
         );
       }

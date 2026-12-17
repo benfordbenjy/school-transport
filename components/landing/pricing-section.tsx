@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, Lock, MessageCircle } from "lucide-react";
+import { ArrowRight, Check, Lock } from "lucide-react";
 import type {
   PaidBillingCycle,
   SubscriptionPlanRow,
 } from "@/types/database";
 import { formatKes } from "@/lib/format";
 import { SITE_WHATSAPP_DISPLAY, SITE_WHATSAPP_URL } from "@/lib/site";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 import { cn } from "@/lib/utils";
 
 function cyclePrice(
@@ -160,7 +161,7 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
       )}
 
       <p className="mt-4 flex flex-wrap items-center gap-1.5 text-xs text-[#5a6478]">
-        <MessageCircle className="h-3.5 w-3.5 text-[#10b981]" />
+        <WhatsAppIcon className="h-3.5 w-3.5" />
         Questions about a plan? WhatsApp support on{" "}
         <a
           href={SITE_WHATSAPP_URL}

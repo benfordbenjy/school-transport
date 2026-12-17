@@ -67,10 +67,7 @@ export default function SignUpPage() {
 
   return (
     <div className="w-full max-w-md rounded-xl border border-line bg-card p-6 md:p-8">
-      <span className="inline-flex items-center rounded-full border border-paid/20 bg-paid/10 px-2.5 py-0.5 text-xs font-medium text-paid">
-        Transport providers only
-      </span>
-      <h1 className="mt-4 text-2xl font-semibold tracking-tight text-foreground">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">
         Create your operator account
       </h1>
       <p className="mt-1 text-sm text-muted">

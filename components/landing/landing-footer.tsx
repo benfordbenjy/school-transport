@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bus, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Bus, Mail, MapPin, Phone } from "lucide-react";
 import {
   SITE_CONTACT,
   SITE_NAME,
@@ -8,6 +8,7 @@ import {
   SITE_WHATSAPP_DISPLAY,
   SITE_WHATSAPP_URL,
 } from "@/lib/site";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 
 export function LandingFooter() {
   return (
@@ -36,7 +37,7 @@ export function LandingFooter() {
                 {SITE_CONTACT.phone}
               </li>
               <li className="flex items-center gap-1.5">
-                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                <WhatsAppIcon className="h-3.5 w-3.5" />
                 <a
                   href={SITE_WHATSAPP_URL}
                   target="_blank"

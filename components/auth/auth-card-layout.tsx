@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { Bus, MessageCircle, ShieldCheck } from "lucide-react";
+import { Bus, ShieldCheck } from "lucide-react";
 import { SITE_NAME, SITE_WHATSAPP_DISPLAY, SITE_WHATSAPP_URL } from "@/lib/site";
+import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 
 export function AuthCardLayout({
   variant,
@@ -64,7 +65,7 @@ export function AuthCardLayout({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-paid hover:underline"
             >
-              <MessageCircle className="h-3 w-3" aria-hidden="true" />
+              <WhatsAppIcon className="h-3 w-3" />
               WhatsApp {SITE_WHATSAPP_DISPLAY}
             </a>
           </p>
