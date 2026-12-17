@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Bus, Mail, MapPin, Phone } from "lucide-react";
 import {
   SITE_CONTACT,
@@ -78,20 +77,20 @@ export function LandingFooter() {
               </p>
               <ul className="mt-2 space-y-1.5">
                 <li>
-                  <Link
+                  <a
                     href="/login"
                     className="text-[#cbd5e1] hover:text-white"
                   >
                     Log in
-                  </Link>
+                  </a>
                 </li>
                 <li>
-                  <Link
+                  <a
                     href="/signup"
                     className="text-[#cbd5e1] hover:text-white"
                   >
                     Create account
-                  </Link>
+                  </a>
                 </li>
                 <li>
                   <a

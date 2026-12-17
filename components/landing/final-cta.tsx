@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ArrowRight, LogIn } from "lucide-react";
 
 export function FinalCtaSection() {
@@ -13,20 +12,20 @@ export function FinalCtaSection() {
           handle the follow-up.
         </p>
         <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-          <Link
+          <a
             href="/signup"
             className="landing-btn-light inline-flex h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
           >
             Start Free Trial
             <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link
+          </a>
+          <a
             href="/login"
             className="landing-btn-outline-light inline-flex h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
           >
             <LogIn className="h-4 w-4" />
             Log In
-          </Link>
+          </a>
         </div>
       </div>
     </section>

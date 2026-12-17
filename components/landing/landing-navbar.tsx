@@ -69,11 +69,7 @@ export function LandingNavbar({
       )}
     >
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
-        <Link
-          href="/"
-          onClick={() => setOpen(false)}
-          className="flex items-center gap-2"
-        >
+        <Link href="/" onClick={() => setOpen(false)} className="flex items-center gap-2">
           <span className="landing-logo flex h-9 w-9 items-center justify-center rounded-lg">
             <Bus className="h-5 w-5" aria-hidden="true" />
           </span>
@@ -102,28 +98,28 @@ export function LandingNavbar({
               );
             })}
             {!isAuthenticated ? (
-              <Link href="/login" className={cn(linkBase, linkIdle)}>
+              <a href="/login" className={cn(linkBase, linkIdle)}>
                 Log In
-              </Link>
+              </a>
             ) : null}
           </div>
 
           {isAuthenticated ? (
-            <Link
+            <a
               href="/dashboard"
               className="landing-btn-primary inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold"
             >
               <LayoutDashboard className="h-4 w-4" />
               Open Dashboard
-            </Link>
+            </a>
           ) : (
-            <Link
+            <a
               href="/signup"
               className="landing-btn-primary inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold"
             >
               Start Free Trial
               <ArrowRight className="h-4 w-4" />
-            </Link>
+            </a>
           )}
         </div>
 
@@ -164,28 +160,28 @@ export function LandingNavbar({
           </nav>
           <div className="space-y-2 pt-2">
             {isAuthenticated ? (
-              <Link
+              <a
                 href="/dashboard"
                 className="landing-btn-primary flex h-12 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold"
               >
                 <LayoutDashboard className="h-4 w-4" />
                 Open Dashboard
-              </Link>
+              </a>
             ) : (
               <>
-                <Link
+                <a
                   href="/login"
                   className="flex h-12 w-full items-center justify-center rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-sm font-semibold text-[#0a1020]"
                 >
                   Log In
-                </Link>
-                <Link
+                </a>
+                <a
                   href="/signup"
                   className="landing-btn-primary flex h-12 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold"
                 >
                   Start Free Trial
                   <ArrowRight className="h-4 w-4" />
-                </Link>
+                </a>
               </>
             )}
           </div>
