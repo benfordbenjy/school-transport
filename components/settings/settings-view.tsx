@@ -619,7 +619,7 @@ function RoutesCard({
   );
 }
 
-function HashbackCard({
+function SmsSettingsCard({
   operator,
   onSaved,
 }: {
@@ -650,7 +650,7 @@ function HashbackCard({
         })
         .eq("id", operator.id);
       if (updateError) throw new Error(updateError.message);
-      onSaved("HashBack SMS settings saved.");
+      onSaved("SMS settings saved.");
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -664,7 +664,7 @@ function HashbackCard({
 
   return (
     <SectionCard
-      title="HashBack SMS"
+      title="Automated SMS"
       description="Sender identity and automatic messages."
       icon={MessageSquareText}
     >
@@ -675,17 +675,16 @@ function HashbackCard({
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="due">Sandbox mode</Badge>
-          <Badge tone="neutral">API key from environment</Badge>
+          <Badge tone="due">Automated SMS</Badge>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Field
             label="Sender ID"
-            htmlFor="hashback-sender"
+            htmlFor="sms-sender"
             hint="Up to 11 characters, shown on the parent's phone."
           >
             <Input
-              id="hashback-sender"
+              id="sms-sender"
               maxLength={11}
               value={senderId}
               onChange={(event) => setSenderId(event.target.value.toUpperCase())}
@@ -708,8 +707,7 @@ function HashbackCard({
           />
         </div>
         <p className="text-xs text-muted">
-          SMS credit balance is read from HashBack once the API key is
-          configured.
+          SMS credit is managed by the platform admin.
         </p>
         <div className="flex justify-end">
           <Button type="submit" disabled={saving}>
@@ -882,7 +880,7 @@ export function SettingsView({
 
       <SmsUsageMeter />
 
-      <HashbackCard operator={operator} onSaved={setNotice} />
+      <SmsSettingsCard operator={operator} onSaved={setNotice} />
 
       <ReminderRulesCard operatorId={operator.id} />
 

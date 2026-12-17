@@ -491,7 +491,7 @@ export function PlansView() {
                 aria-hidden="true"
               />
               <span className="text-muted">
-                Automated HashBack SMS reminders:
+                Automated SMS:
               </span>
               <Badge tone={access.automatedSmsEnabled ? "paid" : "neutral"}>
                 {access.automatedSmsEnabled ? "Included" : "Locked"}

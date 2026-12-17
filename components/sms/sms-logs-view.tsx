@@ -99,7 +99,7 @@ function SmsLogCard({ log }: { log: SmsLogWithRecipient }) {
         ) : (
           <span className="min-w-0 break-all">
             {log.providerMessageId
-              ? `HashBack ID ${log.providerMessageId}`
+              ? `Message ID ${log.providerMessageId}`
               : "Waiting for a batch"}
           </span>
         )}
@@ -231,10 +231,10 @@ export function SmsLogsView() {
     <div className="space-y-5">
       <PageHeader
         title="SMS Logs"
-        description="Every HashBack reminder and receipt, queued or delivered."
+        description="Every automated reminder and receipt, queued or delivered."
         actions={
           <>
-            <Badge tone="neutral">HashBack SMS</Badge>
+            <Badge tone="neutral">Automated SMS</Badge>
             <Button
               onClick={() => void handleRunReminders()}
               disabled={running || !operator}

@@ -765,7 +765,7 @@ export function PaymentMethodsCard({ appOrigin }: { appOrigin: string }) {
               {smsInstructions(form)}
             </p>
             <p className="mt-1 text-[11px] text-muted">
-              Inserted into HashBack reminders and receipts.
+              Inserted into automated reminders and receipts.
             </p>
           </div>
 

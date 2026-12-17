@@ -332,7 +332,7 @@ export default function HomePage() {
 
           <section className="rounded-lg border border-line bg-card p-4">
             <h2 className="text-sm font-semibold text-foreground">
-              HashBack SMS
+              Automated SMS
             </h2>
             <p className="mt-2 text-xs text-muted">
               Sender ID {operator?.sender_id || "not set"} · reminders and
