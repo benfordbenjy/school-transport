@@ -78,7 +78,7 @@ export default function SignUpPage() {
       </p>
 
       <div className="mt-5">
-        <GoogleSignInButton label="Sign up with Google" />
+        <GoogleSignInButton text="signup_with" />
         <p className="mt-2 text-[11px] leading-5 text-muted">
           We&apos;ll ask for your shuttle name and phone number on the next
           step.

@@ -68,6 +68,8 @@ At the end of EVERY stage, before reporting results:
 
 Copy `.env.local.example` to `.env.local` and fill in real values. Never commit secrets.
 
+Google sign-in uses Google Identity Services in the browser and exchanges the ID token with Supabase (`signInWithIdToken`), so `NEXT_PUBLIC_GOOGLE_CLIENT_ID` must be set to the same Web OAuth Client ID configured in Supabase → Authentication → Providers → Google. No redirect through `supabase.co` is used for Google sign-in; `/auth/callback` remains for email password-recovery links.
+
 ## Before final production
 
 - Replace the placeholder HashBack values with real ones: `HASHBACK_API_KEY`, `HASHBACK_SENDER_ID`, and set `HASHBACK_MODE=live` in Vercel (keep `sandbox` while testing). Remind the user to do this before the final production release.

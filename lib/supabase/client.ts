@@ -18,6 +18,15 @@ export function setRememberMeCookie(remember: boolean): void {
   });
 }
 
+export function clearAuthCookies(): void {
+  if (typeof document === "undefined") return;
+  for (const entry of document.cookie.split("; ").filter(Boolean)) {
+    const [name] = entry.split("=");
+    if (!name.startsWith("sb-")) continue;
+    document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax`;
+  }
+}
+
 export function makeAuthCookiesSessionOnly(): void {
   if (typeof document === "undefined") return;
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
