@@ -57,7 +57,7 @@ export function HeroSection({ trialDays }: { trialDays: number }) {
       <div className="mx-auto grid w-full max-w-6xl gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div className="landing-rise">
           <h1 className="text-3xl font-extrabold tracking-tight text-white md:text-5xl md:leading-[1.08]">
-            Stop chasing parents for school transport fees.
+            Collect school transport fees on time, automatically.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-6 text-[#94a3b8] md:text-base md:leading-7">
             The workspace for Kenyan shuttle and school van owners: register
