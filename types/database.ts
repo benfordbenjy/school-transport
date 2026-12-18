@@ -86,6 +86,12 @@ export type PlatformAdminRow = {
   created_at: string;
 }
 
+export type PlatformSettingsRow = {
+  id: number;
+  trial_days: number;
+  updated_at: string;
+}
+
 export type PaymentMethodRow = {
   id: string;
   operator_id: string;
@@ -418,6 +424,12 @@ export interface Database {
         Row: PlatformAdminRow;
         Insert: InsertOf<PlatformAdminRow, "created_at">;
         Update: Partial<PlatformAdminRow>;
+        Relationships: [];
+      };
+      platform_settings: {
+        Row: PlatformSettingsRow;
+        Insert: InsertOf<PlatformSettingsRow, "id" | "trial_days" | "updated_at">;
+        Update: Partial<PlatformSettingsRow>;
         Relationships: [];
       };
       pickup_events: {

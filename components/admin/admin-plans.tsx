@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SkeletonBlock } from "@/components/ui/skeleton";
 import { Field, Input, Select } from "@/components/ui/field";
+import { TrialSettingsCard } from "./trial-settings-card";
 
 const INTERVALS = ["monthly", "termly", "yearly"];
 
@@ -417,6 +418,8 @@ export function AdminPlansView() {
           {notice}
         </p>
       ) : null}
+
+      <TrialSettingsCard />
 
       {loading ? (
         <div className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label="Loading...">

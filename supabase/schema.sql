@@ -83,6 +83,26 @@ create table if not exists public.platform_admins (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.platform_settings (
+  id integer primary key default 1,
+  trial_days integer not null default 30 check (trial_days between 1 and 365),
+  updated_at timestamptz not null default now()
+);
+
+insert into public.platform_settings (id, trial_days)
+values (1, 30)
+on conflict (id) do nothing;
+
+alter table public.platform_settings enable row level security;
+
+drop policy if exists platform_settings_select_public on public.platform_settings;
+create policy platform_settings_select_public on public.platform_settings
+for select to anon, authenticated
+using (true);
+
+revoke all on public.platform_settings from anon;
+grant select on public.platform_settings to anon, authenticated;
+
 alter table public.operators
   add column if not exists plan_id uuid references public.subscription_plans (id) on delete set null;
 alter table public.operators
@@ -112,7 +132,9 @@ update public.operators
   where plan_id is null;
 
 update public.operators
-  set trial_ends_at = now() + interval '14 days'
+  set trial_ends_at = now() + make_interval(days => coalesce((
+    select trial_days from public.platform_settings where id = 1
+  ), 30))
   where trial_ends_at is null and subscription_status = 'trial';
 
 create or replace function public.assign_default_plan_to_operator()
@@ -145,7 +167,9 @@ begin
   if new.subscription_expires_at is null then
     new.billing_cycle := 'trial';
     new.subscription_status := 'trial';
-    new.trial_ends_at := now() + interval '14 days';
+    new.trial_ends_at := now() + make_interval(days => coalesce((
+      select trial_days from public.platform_settings where id = 1
+    ), 30));
     new.subscription_expires_at := new.trial_ends_at;
   end if;
 
@@ -478,6 +502,11 @@ create trigger subscription_plans_set_updated_at
 before update on public.subscription_plans
 for each row execute function public.set_updated_at();
 
+drop trigger if exists platform_settings_set_updated_at on public.platform_settings;
+create trigger platform_settings_set_updated_at
+before update on public.platform_settings
+for each row execute function public.set_updated_at();
+
 drop trigger if exists payment_requests_set_updated_at on public.payment_requests;
 create trigger payment_requests_set_updated_at
 before update on public.payment_requests
@@ -497,18 +526,14 @@ as $$
 begin
   if new.raw_user_meta_data ->> 'business_name' is not null then
     insert into public.operators (
-      auth_user_id, business_name, owner_name, phone, email,
-      plan_id, subscription_status, trial_ends_at
+      auth_user_id, business_name, owner_name, phone, email
     )
     values (
       new.id,
       coalesce(new.raw_user_meta_data ->> 'business_name', 'My Shuttle'),
       coalesce(new.raw_user_meta_data ->> 'owner_name', ''),
       new.raw_user_meta_data ->> 'phone',
-      coalesce(new.email, ''),
-      (select id from public.subscription_plans where name = 'Free Trial' limit 1),
-      'trial',
-      now() + interval '14 days'
+      coalesce(new.email, '')
     )
     on conflict (auth_user_id) do nothing;
   end if;

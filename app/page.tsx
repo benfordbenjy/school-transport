@@ -26,19 +26,26 @@ export const metadata: Metadata = {
 export default async function LandingPage() {
   let plans: SubscriptionPlanRow[] = [];
   let isAuthenticated = false;
+  let trialDays = 30;
 
   try {
     const supabase = await createClient();
-    const [plansResult, userResult] = await Promise.all([
+    const [plansResult, userResult, settingsResult] = await Promise.all([
       supabase
         .from("subscription_plans")
         .select("*")
         .eq("is_active", true)
         .order("price_kes", { ascending: true }),
       supabase.auth.getUser(),
+      supabase
+        .from("platform_settings")
+        .select("trial_days")
+        .eq("id", 1)
+        .maybeSingle(),
     ]);
     plans = plansResult.data ?? [];
     isAuthenticated = Boolean(userResult.data.user);
+    trialDays = settingsResult.data?.trial_days ?? 30;
   } catch {
     plans = [];
   }
@@ -51,14 +58,14 @@ export default async function LandingPage() {
       />
       <LandingNavbar isAuthenticated={isAuthenticated} />
       <main className="flex-1">
-        <HeroSection />
+        <HeroSection trialDays={trialDays} />
         <BeforeAfterSection />
         <FeaturesSection />
         <HowItWorksSection />
         <AutomationSection />
-        <PricingSection plans={plans} />
+        <PricingSection plans={plans} trialDays={trialDays} />
         <FaqSection />
-        <FinalCtaSection />
+        <FinalCtaSection trialDays={trialDays} />
       </main>
       <LandingFooter />
       <a

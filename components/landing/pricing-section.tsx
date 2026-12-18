@@ -31,12 +31,18 @@ function termSavings(plan: SubscriptionPlanRow): number {
 }
 
 const fallbackTiers = [
-  { name: "Free Trial", note: "14 days to explore the workspace" },
+  { name: "Free Trial", note: "days to explore the workspace" },
   { name: "Starter Shuttle", note: "For small shuttles and single routes" },
   { name: "Fleet Pro", note: "For growing fleets and many children" },
 ];
 
-export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
+export function PricingSection({
+  plans,
+  trialDays,
+}: {
+  plans: SubscriptionPlanRow[];
+  trialDays: number;
+}) {
   const [cycle, setCycle] = useState<PaidBillingCycle>("monthly");
 
   return (
@@ -53,8 +59,8 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
             Simple plans for every fleet size
           </h2>
           <p className="mt-2 text-sm leading-6 text-[#5a6478]">
-            Live prices from the platform. Every account starts with a 14-day
-            free trial.
+            Live prices from the platform. Every account starts with a{" "}
+            {trialDays}-day free trial.
           </p>
         </div>
         <div className="inline-flex self-start rounded-full border border-[rgba(15,23,42,0.12)] bg-white p-1 md:self-auto">
@@ -87,7 +93,11 @@ export function PricingSection({ plans }: { plans: SubscriptionPlanRow[] }) {
               <h3 className="text-sm font-extrabold text-[#0a1020]">
                 {tier.name}
               </h3>
-              <p className="mt-1 text-xs text-[#5a6478]">{tier.note}</p>
+              <p className="mt-1 text-xs text-[#5a6478]">
+                {tier.name === "Free Trial"
+                  ? `${trialDays} ${tier.note}`
+                  : tier.note}
+              </p>
               <p className="mt-3 text-lg font-bold text-[#0a1020]">
                 Ask for pricing
               </p>

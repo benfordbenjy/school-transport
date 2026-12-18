@@ -49,7 +49,7 @@ const trustItems = [
   { label: "Zero parent logins", icon: ShieldCheck },
 ];
 
-export function HeroSection() {
+export function HeroSection({ trialDays }: { trialDays: number }) {
   const [smsTab, setSmsTab] = useState<"receipt" | "overdue">("receipt");
 
   return (
@@ -70,7 +70,7 @@ export function HeroSection() {
               href="/signup"
               className="landing-btn-primary inline-flex h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
             >
-              Start 14-Day Free Trial
+              Start {trialDays}-Day Free Trial
               <ArrowRight className="h-4 w-4" />
             </Link>
             <a

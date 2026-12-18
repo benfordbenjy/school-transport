@@ -1,6 +1,6 @@
 import { ArrowRight, LogIn } from "lucide-react";
 
-export function FinalCtaSection() {
+export function FinalCtaSection({ trialDays }: { trialDays: number }) {
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-10 md:px-8 md:py-14">
       <div className="landing-cta rounded-3xl px-5 py-10 text-center md:px-10 md:py-14">
@@ -8,7 +8,7 @@ export function FinalCtaSection() {
           Ready to stop chasing fees?
         </h2>
         <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[#94a3b8]">
-          Start a 14-day free trial, register your routes and let M-Pesa and SMS
+          Start a {trialDays}-day free trial, register your routes and let M-Pesa and SMS
           handle the follow-up.
         </p>
         <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
