@@ -38,7 +38,7 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
       setQueued(queuedIds);
     }
     loadQueued();
-  }, []);
+  }, [items.length]);
 
   async function sendReminder(childId: string) {
     try {
