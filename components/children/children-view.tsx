@@ -103,6 +103,7 @@ export function ChildrenView() {
     child: ChildRecord | null;
   }>({ open: false, child: null });
   const [paymentChild, setPaymentChild] = useState<ChildRecord | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [requestChild, setRequestChild] = useState<ChildRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ChildRecord | null>(null);
   const [deleteParentToo, setDeleteParentToo] = useState(false);
@@ -315,6 +316,16 @@ export function ChildrenView() {
         ? `Payment recorded, but the receipt SMS failed: ${payload.smsError}`
         : `Payment of ${formatKes(values.amountKes)} recorded. Receipt SMS queued.`,
     );
+    notifyPaymentsChanged();
+  }
+
+  async function handleBulkComplete(message: string) {
+    if (!operator) return;
+    const supabase = createClient();
+    setRecords(await getChildren(supabase, operator.id));
+    setBulkOpen(false);
+    setPaymentChild(null);
+    setNotice(message);
     notifyPaymentsChanged();
   }
 
@@ -620,6 +631,17 @@ export function ChildrenView() {
                   </option>
                 ))}
               </Select>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setPaymentChild(null);
+                  setBulkOpen(true);
+                }}
+              >
+                <ClipboardPaste className="h-3.5 w-3.5" />
+                Paste Multiple SMS
+              </Button>
             </div>
           </div>
 
@@ -1003,12 +1025,18 @@ export function ChildrenView() {
           }}
         />
       ) : null}
-      {paymentChild ? (
+      {operator && (paymentChild || bulkOpen) ? (
         <PaymentModal
-          key={paymentChild.id}
-          child={paymentChild}
-          onClose={() => setPaymentChild(null)}
+          key={bulkOpen ? "bulk-paste" : paymentChild!.id}
+          child={paymentChild ?? null}
+          records={records}
+          defaultTab={bulkOpen ? "bulk" : "single"}
+          onClose={() => {
+            setPaymentChild(null);
+            setBulkOpen(false);
+          }}
           onSave={handleSavePayment}
+          onBulkComplete={handleBulkComplete}
         />
       ) : null}
       {requestChild ? (
