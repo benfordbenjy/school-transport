@@ -78,7 +78,7 @@ export async function runReminders(
       .in("child_id", childIds),
     client
       .from("sms_logs")
-      .select("child_id")
+      .select("child_id, status")
       .eq("kind", "overdue_reminder")
       .gte("created_at", todayStart),
     client.from("subscription_plans").select("*"),
@@ -133,6 +133,24 @@ export async function runReminders(
       .filter((id): id is string => Boolean(id)),
   );
 
+  const alreadySentOrQueued = new Set<string>();
+  if (operatorId) {
+    const allLogsResult = await client
+      .from("sms_logs")
+      .select("child_id, status")
+      .eq("operator_id", operatorId)
+      .eq("kind", "overdue_reminder");
+    if (allLogsResult.data) {
+      for (const log of allLogsResult.data) {
+      if (log.status === "queued" || log.status === "sent") {
+        if (log.child_id) {
+          alreadySentOrQueued.add(log.child_id);
+        }
+      }
+      }
+    }
+  }
+
   const result: ReminderRunResult = {
     scanned: children.length,
     sent: 0,
@@ -180,14 +198,17 @@ export async function runReminders(
       continue;
     }
 
-    if (remindedToday.has(child.id)) {
+    if (remindedToday.has(child.id) || alreadySentOrQueued.has(child.id)) {
+      const reason = remindedToday.has(child.id)
+        ? "Already reminded today"
+        : "Already reminded (queued/sent)";
       result.skipped++;
       result.details.push({
         childId: child.id,
         childName: child.full_name,
         trigger,
         status: "skipped",
-        reason: "Already reminded today",
+        reason,
       });
       continue;
     }
