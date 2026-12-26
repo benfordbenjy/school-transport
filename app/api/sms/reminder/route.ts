@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getOperatorAccess } from "@/lib/plan-server";
 import { sendHashbackSms } from "@/lib/hashback";
@@ -8,10 +9,31 @@ import {
   buildPaymentInstructions,
   childPaymentCode,
   renderReminderTemplate,
+  startOfNairobiDay,
 } from "@/lib/reminder-templates";
 
 interface ReminderBody {
   childId?: string;
+}
+
+interface ReminderRunResponse {
+  ok: boolean;
+  childId: string;
+  status:
+    | "queued"
+    | "sent"
+    | "delivered"
+    | "failed"
+    | "blocked_no_provider"
+    | "blocked_quota"
+    | "blocked_no_credits";
+  sent: boolean;
+  code: string | null;
+  errorCode: string | null;
+  errorReason: string | null;
+  logId: string | null;
+  mode: string;
+  duplicate: boolean;
 }
 
 export async function POST(request: Request) {
@@ -76,6 +98,46 @@ export async function POST(request: Request) {
     );
   }
 
+  // ---- Dedup: never create duplicate active reminder rows for the same child.
+  const todayStart = startOfNairobiDay(new Date()).toISOString();
+  const { data: existingLogs } = await supabase
+    .from("sms_logs")
+    .select(
+      "id, status, error_reason, error_code, created_at, provider_message_id",
+    )
+    .eq("operator_id", operator.id)
+    .eq("child_id", child.id)
+    .eq("kind", "overdue_reminder")
+    .gte("created_at", todayStart)
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  const latest = existingLogs?.[0] ?? null;
+  if (
+    latest &&
+    (latest.status === "sent" ||
+      latest.status === "delivered" ||
+      latest.status === "queued")
+  ) {
+    // A reminder already exists for this child today. Return the persisted
+    // truth instead of creating a duplicate row.
+    revalidatePath("/children");
+    revalidatePath("/sms-logs");
+    return NextResponse.json<ReminderRunResponse>({
+      ok: true,
+      childId: child.id,
+      status: latest.status,
+      sent:
+        latest.status === "sent" || latest.status === "delivered",
+      code: latest.status === "queued" ? null : null,
+      errorCode: latest.error_code ?? null,
+      errorReason: latest.error_reason ?? null,
+      logId: latest.id,
+      mode: "existing",
+      duplicate: true,
+    });
+  }
+
   const { data: payments } = await supabase
     .from("payments")
     .select("paid_kes")
@@ -109,8 +171,9 @@ export async function POST(request: Request) {
     shuttleName: operator.business_name,
   });
 
+  let result;
   try {
-    const result = await sendHashbackSms(supabase, {
+    result = await sendHashbackSms(supabase, {
       operatorId: operator.id,
       parentId: parent.id,
       childId: child.id,
@@ -119,22 +182,9 @@ export async function POST(request: Request) {
       message,
       senderId: operator.sender_id,
     });
-    if (result.code) {
-      return NextResponse.json(
-        {
-          error:
-            result.code === "SUBSCRIPTION_INACTIVE"
-              ? "Your subscription is inactive or expired. Renew on the Plans & Billing page to send reminders."
-              : `You have reached your plan's monthly SMS limit (${result.used}/${result.limit}). Upgrade your plan to send more reminders.`,
-          code: result.code,
-          used: result.used,
-          limit: result.limit,
-        },
-        { status: 403 },
-      );
-    }
-    return NextResponse.json(result);
   } catch (cause) {
+    // sendHashbackSms throws only when the sms_logs write itself fails — a
+    // real server error that must surface as non-2xx, never swallowed.
     return NextResponse.json(
       {
         error:
@@ -145,4 +195,24 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
+
+  // Always return 200 with the persisted row's truthful status (queued /
+  // sent / delivered / blocked_*). The client derives the Remind button state
+  // from this payload, never from ephemeral local state.
+  const status: ReminderRunResponse["status"] =
+    result.status === "simulated_sandbox" ? "queued" : result.status;
+  revalidatePath("/children");
+  revalidatePath("/sms-logs");
+  return NextResponse.json<ReminderRunResponse>({
+    ok: true,
+    childId: child.id,
+    status,
+    sent: result.sent,
+    code: result.code,
+    errorCode: result.errorCode,
+    errorReason: result.errorReason,
+    logId: result.logId,
+    mode: result.mode,
+    duplicate: false,
+  });
 }

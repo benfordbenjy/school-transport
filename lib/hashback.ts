@@ -359,7 +359,36 @@ export async function sendHashbackSms(
   const senderId = input.senderId?.trim() || (config?.senderId ?? null);
 
   // Simulated developer sandbox — never call the real provider, never claim sent.
+  // Still persist a real sms_logs row (status "queued") so the click is never
+  // dropped silently and is visible on the SMS Logs page.
   if (!config || config.mode !== "live") {
+    const { data, error: logError } = await supabase
+      .from("sms_logs")
+      .insert({
+        operator_id: input.operatorId,
+        parent_id: input.parentId,
+        child_id: input.childId ?? null,
+        payment_id: input.paymentId ?? null,
+        kind: input.kind,
+        to_phone: to,
+        message: input.message,
+        status: "queued",
+        error_code: null,
+        error_reason: "Developer sandbox mode — queued, no real SMS sent.",
+        provider_message_id: null,
+        retry_count: 0,
+        last_attempt_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
+
+    if (logError || !data) {
+      throw new Error(
+        `SMS log could not be saved: ${logError?.message ?? "unknown error"}`,
+      );
+    }
+
     console.info("[hashback:simulated_sandbox] SMS payload", {
       to,
       senderId,
@@ -368,12 +397,12 @@ export async function sendHashbackSms(
     return {
       success: true,
       sent: false,
-      status: "simulated_sandbox",
+      status: "queued",
       code: null,
       errorCode: null,
-      errorReason: "Developer sandbox mode — no real SMS sent.",
+      errorReason: "Developer sandbox mode — queued, no real SMS sent.",
       providerMessageId: null,
-      logId: null,
+      logId: data.id,
       mode: "simulated_sandbox",
       to,
     };

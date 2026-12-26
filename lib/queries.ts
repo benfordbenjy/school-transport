@@ -389,3 +389,17 @@ export async function getSmsLogs(
     childName: log.child_id ? (childById.get(log.child_id) ?? null) : null,
   }));
 }
+
+export async function getReminderLogs(
+  supabase: TypedSupabaseClient,
+  operatorId: string,
+): Promise<SmsLogRow[]> {
+  const { data, error } = await supabase
+    .from("sms_logs")
+    .select("*")
+    .eq("operator_id", operatorId)
+    .eq("kind", "overdue_reminder")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}

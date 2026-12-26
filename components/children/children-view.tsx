@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ClipboardPaste,
+  Clock,
   Pencil,
   Plus,
   ReceiptText,
@@ -13,12 +14,14 @@ import {
   Upload,
   Wallet,
   RotateCw,
+  Check,
 } from "lucide-react";
 import type { ChildRecord, PaymentStatus } from "@/types";
 import type {
   MpesaTransactionRow,
   ParentRow,
   RouteRow,
+  SmsLogRow,
 } from "@/types/database";
 import { formatDateTime, formatKes } from "@/lib/format";
 import { cn, initials } from "@/lib/utils";
@@ -31,10 +34,11 @@ import {
   getChildren,
   getMpesaInbox,
   getParents,
+  getReminderLogs,
   getRoutes,
   nextPaymentCode,
 } from "@/lib/queries";
-import { queueReminder } from "@/lib/reminders";
+import { startOfNairobiDay } from "@/lib/reminder-templates";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
@@ -111,7 +115,8 @@ export function ChildrenView() {
   const [deleting, setDeleting] = useState(false);
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [cleaning, setCleaning] = useState(false);
-  const [queued, setQueued] = useState<string[]>([]);
+  const [reminderLogs, setReminderLogs] = useState<SmsLogRow[]>([]);
+  const [reminding, setReminding] = useState<string | null>(null);
   const [retryingSms, setRetryingSms] = useState(false);
   const [retrySmsLogId, setRetrySmsLogId] = useState<string | null>(null);
 
@@ -127,18 +132,20 @@ export function ChildrenView() {
     async function load() {
       try {
         const supabase = createClient();
-        const [childList, routeList, parentList, inboxList] =
+        const [childList, routeList, parentList, inboxList, reminderLogList] =
           await Promise.all([
             getChildren(supabase, operatorId),
             getRoutes(supabase, operatorId),
             getParents(supabase, operatorId),
             getMpesaInbox(supabase, operatorId),
+            getReminderLogs(supabase, operatorId),
           ]);
         if (!cancelled) {
           setRecords(childList);
           setRouteOptions(routeList);
           setParentOptions(parentList);
           setInbox(inboxList);
+          setReminderLogs(reminderLogList);
           setError(null);
         }
       } catch (cause) {
@@ -422,16 +429,90 @@ export function ChildrenView() {
   }
 
   async function handleReminder(child: ChildRecord) {
+    if (!operator) return;
+    setReminding(child.id);
+    setError(null);
     try {
-      await queueReminder(child.id);
-      setQueued((previous) =>
-        previous.includes(child.id) ? previous : [...previous, child.id],
-      );
-      setNotice(`SMS reminder queued for ${child.parent.fullName}.`);
+      const response = await fetch("/api/sms/reminder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ childId: child.id }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            ok?: boolean;
+            status?: string;
+            duplicate?: boolean;
+            errorReason?: string | null;
+            logId?: string | null;
+            error?: string;
+          }
+        | null;
+      if (!response.ok || !payload?.ok) {
+        throw new Error(
+          payload?.error ?? `Reminder failed (${response.status}).`,
+        );
+      }
+
+      // Refresh from DB truth so the button reflects the persisted row.
+      const supabase = createClient();
+      const [childList, logs] = await Promise.all([
+        getChildren(supabase, operator.id),
+        getReminderLogs(supabase, operator.id),
+      ]);
+      setRecords(childList);
+      setReminderLogs(logs);
+
+      if (payload.status === "sent" || payload.status === "delivered") {
+        setNotice(`Reminder sent to ${child.parent.fullName}.`);
+      } else if (payload.duplicate) {
+        setNotice(`Reminder already queued for ${child.parent.fullName}.`);
+      } else {
+        setNotice(`Reminder queued for ${child.parent.fullName}.`);
+      }
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "Could not queue the reminder.",
+        cause instanceof Error
+          ? cause.message
+          : "Could not send the reminder.",
       );
+    } finally {
+      setReminding(null);
+    }
+  }
+
+  async function handleRetrySms(smsLogId: string) {
+    if (!operator) return;
+    setRetryingSms(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/sms/retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ smsLogIds: [smsLogId] }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { succeeded?: number; failed?: number; blocked?: number; error?: string }
+        | null;
+      if (!response.ok || !payload) {
+        throw new Error(`Retry failed (${response.status}).`);
+      }
+      const supabase = createClient();
+      const [childList, logs] = await Promise.all([
+        getChildren(supabase, operator.id),
+        getReminderLogs(supabase, operator.id),
+      ]);
+      setRecords(childList);
+      setReminderLogs(logs);
+      setNotice(
+        `Retry complete: ${payload.succeeded} sent, ${payload.failed} failed, ${payload.blocked} blocked.`,
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Could not retry the reminder.",
+      );
+    } finally {
+      setRetryingSms(false);
     }
   }
 
@@ -508,6 +589,107 @@ export function ChildrenView() {
   function openDeleteDialog(child: ChildRecord) {
     setDeleteTarget(child);
     setDeleteParentToo(false);
+  }
+
+  function childReminderState(childId: string) {
+    const todayStart = startOfNairobiDay(new Date()).toISOString();
+    const childLogs = reminderLogs.filter(
+      (log) => log.child_id === childId && log.created_at >= todayStart,
+    );
+    const latest = childLogs.sort(
+      (a, b) => b.created_at.localeCompare(a.created_at),
+    )[0];
+    if (!latest) return { kind: "idle" as const };
+    if (latest.status === "queued") return { kind: "queued" as const };
+    if (latest.status === "sent" || latest.status === "delivered")
+      return { kind: "reminded" as const };
+    if (
+      latest.status === "failed" ||
+      latest.status === "blocked_no_provider" ||
+      latest.status === "blocked_quota" ||
+      latest.status === "blocked_no_credits"
+    )
+      return { kind: "retry" as const, log: latest };
+    return { kind: "idle" as const };
+  }
+
+  function ReminderButton({
+    child,
+    onRetry,
+  }: {
+    child: ChildRecord;
+    onRetry: (smsLogId: string) => void;
+  }) {
+    const state = childReminderState(child.id);
+    const busy = reminding === child.id;
+    const unpaid = child.paymentStatus !== "paid";
+
+    if (!unpaid) return null;
+
+    if (state.kind === "idle") {
+      return (
+        <Button
+          size="sm"
+          variant="primary"
+          onClick={() => void handleReminder(child)}
+          disabled={busy}
+          aria-label={`Remind ${child.parent.fullName}`}
+        >
+          {busy ? (
+            <>
+              <Clock className="h-3.5 w-3.5 animate-spin" /> Queuing…
+            </>
+          ) : (
+            <>
+              <Send className="h-3.5 w-3.5" />
+              Remind
+            </>
+          )}
+        </Button>
+      );
+    }
+
+    if (state.kind === "queued") {
+      return (
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled
+          aria-label={`Reminder queued for ${child.parent.fullName}`}
+        >
+          <Clock className="h-3.5 w-3.5" />
+          Queued
+        </Button>
+      );
+    }
+
+    if (state.kind === "reminded") {
+      return (
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled
+          aria-label={`Already reminded ${child.parent.fullName} today`}
+        >
+          <Check className="h-3.5 w-3.5" />
+          Reminded
+        </Button>
+      );
+    }
+
+    // state.kind === "retry"
+    return (
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => void onRetry(state.log!.id)}
+        disabled={retryingSms}
+        aria-label={`Retry reminder for ${child.parent.fullName}`}
+      >
+        <RotateCw className="h-3.5 w-3.5" />
+        Retry SMS
+      </Button>
+    );
   }
 
   return (
@@ -747,7 +929,6 @@ export function ChildrenView() {
                 </thead>
                 <tbody className="divide-y divide-line">
                   {filtered.map((child) => {
-                    const isQueued = queued.includes(child.id);
                     const unpaid = child.paymentStatus !== "paid";
                     return (
                       <tr key={child.id} className="hover:bg-background/60">
@@ -790,15 +971,10 @@ export function ChildrenView() {
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1.5">
                             {unpaid ? (
-                              <Button
-                                size="sm"
-                                variant={isQueued ? "secondary" : "primary"}
-                                onClick={() => void handleReminder(child)}
-                                disabled={isQueued}
-                              >
-                                <Send className="h-3.5 w-3.5" />
-                                {isQueued ? "Queued" : "Remind"}
-                              </Button>
+                              <ReminderButton
+                                child={child}
+                                onRetry={(id) => void handleRetrySms(id)}
+                              />
                             ) : null}
                             {unpaid ? (
                               <Button
@@ -850,7 +1026,6 @@ export function ChildrenView() {
 
             <div className="divide-y divide-line md:hidden">
               {filtered.map((child) => {
-                const isQueued = queued.includes(child.id);
                 const unpaid = child.paymentStatus !== "paid";
                 return (
                   <article key={child.id} className="p-4">
@@ -900,16 +1075,10 @@ export function ChildrenView() {
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2">
                       {unpaid ? (
-                        <Button
-                          size="sm"
-                          className="w-full"
-                          variant={isQueued ? "secondary" : "primary"}
-                          onClick={() => void handleReminder(child)}
-                          disabled={isQueued}
-                        >
-                          <Send className="h-3.5 w-3.5" />
-                          {isQueued ? "Queued" : "Remind"}
-                        </Button>
+                        <ReminderButton
+                          child={child}
+                          onRetry={(id) => void handleRetrySms(id)}
+                        />
                       ) : null}
                       {unpaid ? (
                         <Button
