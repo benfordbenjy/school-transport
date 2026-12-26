@@ -1,17 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import type { FollowUp } from "@/types";
 import { formatKes } from "@/lib/format";
 import { queueReminder } from "@/lib/reminders";
 import { initials } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 
 export function FollowUpList({ items }: { items: FollowUp[] }) {
   const [queued, setQueued] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadQueued() {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data: logs } = await supabase
+        .from("sms_logs")
+        .select("child_id, status")
+        .eq("operator_id", user.id)
+        .eq("kind", "overdue_reminder")
+        .gte("created_at", new Date().toISOString().split("T")[0] + "T00:00:00.000Z");
+      const queuedIds: string[] = [];
+      if (logs) {
+        for (const log of logs) {
+          if (log.status === "queued" || log.status === "sent") {
+            if (log.child_id) {
+              queuedIds.push(log.child_id);
+            }
+          }
+        }
+      }
+      setQueued(queuedIds);
+    }
+    loadQueued();
+  }, []);
 
   async function sendReminder(childId: string) {
     try {
