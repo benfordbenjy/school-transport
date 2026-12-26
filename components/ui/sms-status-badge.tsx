@@ -6,14 +6,18 @@ const config: Record<SmsStatus, { tone: BadgeTone; label: string }> = {
   sent: { tone: "info", label: "Sent" },
   delivered: { tone: "paid", label: "Delivered" },
   failed: { tone: "overdue", label: "Failed" },
+  blocked_no_provider: { tone: "overdue", label: "No Provider" },
+  blocked_quota: { tone: "due", label: "Quota Reached" },
+  blocked_no_credits: { tone: "due", label: "No Credits" },
+  simulated_sandbox: { tone: "neutral", label: "Simulated" },
 };
 
 export function SmsStatusBadge({ status }: { status: SmsStatus }) {
-  const { tone, label } = config[status];
+  const entry = config[status] ?? config.failed;
   return (
-    <Badge tone={tone}>
+    <Badge tone={entry.tone}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      {label}
+      {entry.label}
     </Badge>
   );
 }

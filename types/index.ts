@@ -4,7 +4,15 @@ export type PaymentChannel = "mpesa" | "cash" | "bank_transfer";
 
 export type MpesaStatus = "pending" | "completed" | "failed" | "cancelled";
 
-export type SmsStatus = "queued" | "sent" | "delivered" | "failed";
+export type SmsStatus =
+  | "queued"
+  | "sent"
+  | "delivered"
+  | "failed"
+  | "blocked_no_provider"
+  | "blocked_quota"
+  | "blocked_no_credits"
+  | "simulated_sandbox";
 
 export type SmsKind = "overdue_reminder" | "payment_receipt";
 
@@ -122,7 +130,12 @@ export interface SmsLog {
   status: SmsStatus;
   providerMessageId: string | null;
   error: string | null;
+  errorCode: string | null;
+  errorReason: string | null;
+  retryCount: number;
+  lastAttemptAt: string | null;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface DashboardSummary {
@@ -224,6 +237,7 @@ export interface AdminOverview {
   totalChildren: number;
   totalSms: number;
   hashbackCredit: AdminHashbackCredit;
+  smsProviderConnected: boolean;
 }
 
 export interface AdminOperatorSummary {

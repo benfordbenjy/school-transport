@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { parseMpesaSmsBatch, type ParsedMpesaMessage } from "@/lib/mpesa-sms-parser";
 import { createClient } from "@/lib/supabase/server";
 import { recordPaymentAndNotify } from "@/lib/payments";
-import { sendPaymentReceipt } from "@/lib/hashback";
+import { sendPaymentReceipt, type HashbackSendResult } from "@/lib/hashback";
 import { getOperatorMonthlySmsUsage } from "@/lib/hashback";
 import { normalizeKenyanPhone } from "@/lib/phone";
 
@@ -306,9 +306,6 @@ export async function POST(request: Request) {
   }
 
   // mode === "commit"
-  const usage = await getOperatorMonthlySmsUsage(supabase, operatorId);
-  let quotaExceeded = usage.used >= usage.limit;
-
   const selectionByReceipt = new Map<string, CommitItem>();
   for (const item of items ?? []) {
     selectionByReceipt.set(item.receipt_code, item);
@@ -317,22 +314,28 @@ export async function POST(request: Request) {
   let recorded = 0;
   let totalAmountKes = 0;
   let smsSent = 0;
-  let smsSkippedQuota = 0;
+  let smsBlocked = 0;
+  let smsFailed = 0;
   let duplicates = 0;
   let skipped = 0;
-  const smsSkippedQuotaRows: Array<{
+  let stoppedReason: string | null = null;
+  const smsBlockedRows: Array<{
     receipt_code: string;
     childName: string;
     amountKes: number;
+    reason: string;
+    code: string | null;
   }> = [];
   const results: Array<{
     receipt_code: string | null;
     childId: string | null;
     childName: string | null;
     amountKes: number;
-    status: "recorded" | "duplicate" | "skipped" | "sms_skipped";
-    smsSuccess: boolean;
+    status: "recorded" | "duplicate" | "skipped" | "sms_blocked" | "sms_failed";
+    smsSent: boolean;
+    smsStatus: string | null;
     smsError: string | null;
+    smsCode: string | null;
   }> = [];
 
   for (const msg of messages) {
@@ -348,8 +351,10 @@ export async function POST(request: Request) {
         childName: null,
         amountKes: msg.amount_kes ?? 0,
         status: "skipped",
-        smsSuccess: false,
+        smsSent: false,
+        smsStatus: null,
         smsError: null,
+        smsCode: null,
       });
       continue;
     }
@@ -363,8 +368,10 @@ export async function POST(request: Request) {
         childName: null,
         amountKes: msg.amount_kes ?? 0,
         status: "duplicate",
-        smsSuccess: false,
+        smsSent: false,
+        smsStatus: null,
         smsError: "Already recorded.",
+        smsCode: null,
       });
       continue;
     }
@@ -378,8 +385,10 @@ export async function POST(request: Request) {
         childName: null,
         amountKes: msg.amount_kes ?? 0,
         status: "skipped",
-        smsSuccess: false,
+        smsSent: false,
+        smsStatus: null,
         smsError: "No child selected.",
+        smsCode: null,
       });
       continue;
     }
@@ -394,8 +403,10 @@ export async function POST(request: Request) {
         childName: child.fullName,
         amountKes: msg.amount_kes ?? 0,
         status: "skipped",
-        smsSuccess: false,
+        smsSent: false,
+        smsStatus: null,
         smsError: "Parent contact not found.",
+        smsCode: null,
       });
       continue;
     }
@@ -415,29 +426,10 @@ export async function POST(request: Request) {
       recorded += 1;
       totalAmountKes += msg.amount_kes ?? 0;
 
-      if (quotaExceeded) {
-        smsSkippedQuota += 1;
-        smsSkippedQuotaRows.push({
-          receipt_code: msg.receipt_code ?? "",
-          childName: child.fullName,
-          amountKes: msg.amount_kes ?? 0,
-        });
-        results.push({
-          receipt_code: msg.receipt_code,
-          childId: child.id,
-          childName: child.fullName,
-          amountKes: msg.amount_kes ?? 0,
-          status: "sms_skipped",
-          smsSuccess: false,
-          smsError: "Monthly SMS quota exceeded.",
-        });
-        continue;
-      }
-
-      let smsSuccess = false;
+      let sms: HashbackSendResult | null = null;
       let smsError: string | null = null;
       try {
-        const sms = await sendPaymentReceipt(supabase, {
+        sms = await sendPaymentReceipt(supabase, {
           operatorId,
           parentId: parent.id,
           childId: child.id,
@@ -451,33 +443,108 @@ export async function POST(request: Request) {
           senderId: operator.sender_id,
         });
 
-        if (sms.code === "SMS_QUOTA_EXCEEDED") {
-          quotaExceeded = true;
-          smsSkippedQuota += 1;
-          smsError = sms.error ?? "Monthly SMS quota exceeded.";
-          smsSkippedQuotaRows.push({
-            receipt_code: msg.receipt_code ?? "",
-            childName: child.fullName,
-            amountKes: msg.amount_kes ?? 0,
-          });
+        if (!sms.sent) {
+          smsError = sms.errorReason ?? "Receipt SMS was not sent.";
+          if (sms.code === "SMS_QUOTA_EXCEEDED" || sms.status === "blocked_quota") {
+            stoppedReason = "Monthly SMS quota exhausted partway through the batch.";
+            smsBlocked += 1;
+            smsBlockedRows.push({
+              receipt_code: msg.receipt_code ?? "",
+              childName: child.fullName,
+              amountKes: msg.amount_kes ?? 0,
+              reason: smsError,
+              code: sms.code,
+            });
+            results.push({
+              receipt_code: msg.receipt_code,
+              childId: child.id,
+              childName: child.fullName,
+              amountKes: msg.amount_kes ?? 0,
+              status: "sms_blocked",
+              smsSent: false,
+              smsStatus: sms.status,
+              smsError,
+              smsCode: sms.code,
+            });
+            break;
+          }
+          if (sms.code === "INSUFFICIENT_SMS_CREDITS" || sms.status === "blocked_no_credits") {
+            stoppedReason = "SMS provider credits exhausted partway through the batch.";
+            smsBlocked += 1;
+            smsBlockedRows.push({
+              receipt_code: msg.receipt_code ?? "",
+              childName: child.fullName,
+              amountKes: msg.amount_kes ?? 0,
+              reason: smsError,
+              code: sms.code,
+            });
+            results.push({
+              receipt_code: msg.receipt_code,
+              childId: child.id,
+              childName: child.fullName,
+              amountKes: msg.amount_kes ?? 0,
+              status: "sms_blocked",
+              smsSent: false,
+              smsStatus: sms.status,
+              smsError,
+              smsCode: sms.code,
+            });
+            break;
+          }
+          if (sms.code === "NO_SMS_PROVIDER" || sms.status === "blocked_no_provider") {
+            stoppedReason = "No active SMS provider or API key connected.";
+            smsBlocked += 1;
+            smsBlockedRows.push({
+              receipt_code: msg.receipt_code ?? "",
+              childName: child.fullName,
+              amountKes: msg.amount_kes ?? 0,
+              reason: smsError,
+              code: sms.code,
+            });
+            results.push({
+              receipt_code: msg.receipt_code,
+              childId: child.id,
+              childName: child.fullName,
+              amountKes: msg.amount_kes ?? 0,
+              status: "sms_blocked",
+              smsSent: false,
+              smsStatus: sms.status,
+              smsError,
+              smsCode: sms.code,
+            });
+            break;
+          }
+          smsFailed += 1;
           results.push({
             receipt_code: msg.receipt_code,
             childId: child.id,
             childName: child.fullName,
             amountKes: msg.amount_kes ?? 0,
-            status: "sms_skipped",
-            smsSuccess: false,
+            status: "sms_failed",
+            smsSent: false,
+            smsStatus: sms.status,
             smsError,
+            smsCode: sms.code,
           });
           continue;
         }
 
-        smsSuccess = sms.success === true && sms.error === null;
-        smsError = sms.error ?? null;
-        if (smsSuccess) smsSent += 1;
+        smsSent += 1;
       } catch (cause) {
-        smsError =
-          cause instanceof Error ? cause.message : "Receipt SMS failed.";
+        smsFailed += 1;
+        smsError = cause instanceof Error ? cause.message : "Receipt SMS failed.";
+        results.push({
+          receipt_code: msg.receipt_code,
+          childId: child.id,
+          childName: child.fullName,
+          amountKes: msg.amount_kes ?? 0,
+          status: "sms_failed",
+          smsSent: false,
+          smsStatus: null,
+          smsError,
+          smsCode: null,
+        });
+        continue;
       }
 
       results.push({
@@ -486,8 +553,10 @@ export async function POST(request: Request) {
         childName: child.fullName,
         amountKes: msg.amount_kes ?? 0,
         status: "recorded",
-        smsSuccess,
+        smsSent: sms ? sms.sent : false,
+        smsStatus: sms ? sms.status : null,
         smsError,
+        smsCode: sms ? sms.code : null,
       });
     } catch (cause) {
       skipped += 1;
@@ -497,9 +566,11 @@ export async function POST(request: Request) {
         childName: childById.get(childId)?.fullName ?? null,
         amountKes: msg.amount_kes ?? 0,
         status: "skipped",
-        smsSuccess: false,
+        smsSent: false,
+        smsStatus: null,
         smsError:
           cause instanceof Error ? cause.message : "Could not record payment.",
+        smsCode: null,
       });
     }
   }
@@ -509,11 +580,12 @@ export async function POST(request: Request) {
     recorded,
     totalAmountKes,
     smsSent,
-    smsSkippedQuota,
-    smsSkippedQuotaRows,
+    smsBlocked,
+    smsFailed,
+    smsBlockedRows,
     duplicates,
     skipped,
-    smsQuotaExceeded: quotaExceeded,
+    stoppedReason,
     results,
   });
 }

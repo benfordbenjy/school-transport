@@ -28,3 +28,15 @@ export function buildSmsUsage(used: number, limit: number): SmsUsageSummary {
     periodStart: startOfUtcMonth(),
   };
 }
+
+// Statuses that consume an operator's monthly SMS quota. Failed and blocked
+// rows must never eat up quota — only messages actually queued/sent/delivered.
+export const SMS_QUOTA_STATUSES: ReadonlyArray<string> = [
+  "queued",
+  "sent",
+  "delivered",
+];
+
+export function isQuotaConsumingStatus(status: string): boolean {
+  return SMS_QUOTA_STATUSES.includes(status);
+}

@@ -6,6 +6,7 @@ import {
   MessageSquareText,
   Play,
   ReceiptText,
+  RotateCw,
   Send,
   Trash2,
   TriangleAlert,
@@ -26,13 +27,13 @@ import { PageHeader } from "@/components/layout/page-header";
 import { useOperator } from "@/components/providers/operator-provider";
 import { SmsUsageMeter } from "./sms-usage-meter";
 
-type LogFilter = "all" | "reminders" | "receipts" | "failed";
+type LogFilter = "all" | "reminders" | "receipts" | "not_sent";
 
 const filters: Array<{ value: LogFilter; label: string }> = [
   { value: "all", label: "All" },
   { value: "reminders", label: "Overdue Reminders" },
   { value: "receipts", label: "Payment Receipts" },
-  { value: "failed", label: "Failed" },
+  { value: "not_sent", label: "Not Sent / Failed" },
 ];
 
 interface ReminderRunSummary {
@@ -49,11 +50,20 @@ function matchesFilter(
   if (filter === "all") return true;
   if (filter === "reminders") return log.kind === "overdue_reminder";
   if (filter === "receipts") return log.kind === "payment_receipt";
-  return log.status === "failed";
+  return log.status !== "sent" && log.status !== "delivered";
 }
 
-function SmsLogCard({ log }: { log: SmsLogWithRecipient }) {
+function SmsLogCard({
+  log,
+  onRetry,
+}: {
+  log: SmsLogWithRecipient;
+  onRetry: (id: string) => void;
+}) {
   const isReminder = log.kind === "overdue_reminder";
+  const canRetry =
+    log.status !== "sent" && log.status !== "delivered";
+  const errorText = log.errorReason ?? log.error;
   return (
     <article className="rounded-lg border border-line bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -85,6 +95,16 @@ function SmsLogCard({ log }: { log: SmsLogWithRecipient }) {
           <span className="text-xs tabular-nums text-muted">
             {formatDateTime(log.createdAt)}
           </span>
+          {canRetry ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onRetry(log.id)}
+              aria-label={`Retry SMS to ${log.toPhone}`}
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+            </Button>
+          ) : null}
         </div>
       </div>
       <p className="mt-3 rounded-md bg-background px-3 py-2 text-xs leading-5 text-foreground">
@@ -92,9 +112,9 @@ function SmsLogCard({ log }: { log: SmsLogWithRecipient }) {
       </p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
         <span>{log.toPhone}</span>
-        {log.error ? (
+        {errorText ? (
           <span className="min-w-0 font-medium break-all text-overdue">
-            {log.error}
+            {errorText}
           </span>
         ) : (
           <span className="min-w-0 break-all">
@@ -123,6 +143,9 @@ export function SmsLogsView() {
   const [runError, setRunError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [retryMessage, setRetryMessage] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   const liveVersion = useLiveVersion();
 
@@ -214,10 +237,54 @@ export function SmsLogsView() {
     }
   }
 
+  async function handleRetrySms(smsLogIds: string[]) {
+    if (!operator) return;
+    setRetrying(true);
+    setRetryError(null);
+    setRetryMessage(null);
+    try {
+      const response = await fetch("/api/sms/retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ smsLogIds }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            succeeded: number;
+            failed: number;
+            blocked: number;
+            stoppedReason: string | null;
+            results: Array<{ smsLogId: string; status: string; sent: boolean }>;
+          }
+        | null;
+      if (!response.ok || !payload) {
+        throw new Error(`Retry failed (${response.status}).`);
+      }
+      setRetryMessage(
+        `Retry complete: ${payload.succeeded} sent, ${payload.failed} failed, ${payload.blocked} blocked.`,
+      );
+      if (operator) {
+        const list = await getSmsLogs(createClient(), operator.id);
+        setLogs(list);
+      }
+    } catch (cause) {
+      setRetryError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not retry SMS messages.",
+      );
+    } finally {
+      setRetrying(false);
+    }
+  }
+
   const counts = {
     queued: logs.filter((log) => log.status === "queued").length,
     delivered: logs.filter((log) => log.status === "delivered").length,
     failed: logs.filter((log) => log.status === "failed").length,
+    unsent: logs.filter(
+      (log) => log.status !== "sent" && log.status !== "delivered",
+    ).length,
   };
 
   const isLoading = operatorLoading || (operator ? loading : false);
@@ -250,6 +317,24 @@ export function SmsLogsView() {
               <Trash2 className="h-4 w-4" />
               Clear logs
             </Button>
+            {counts.unsent > 0 ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const ids = logs
+                    .filter(
+                      (log) =>
+                        log.status !== "sent" && log.status !== "delivered",
+                    )
+                    .map((log) => log.id);
+                  void handleRetrySms(ids);
+                }}
+                disabled={retrying || !operator}
+              >
+                <RotateCw className="h-4 w-4" />
+                {retrying ? "Retrying..." : `Retry Unsent SMS (${counts.unsent})`}
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -262,6 +347,17 @@ export function SmsLogsView() {
       {runError ? (
         <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
           {runError}
+        </p>
+      ) : null}
+
+      {retryMessage ? (
+        <p className="rounded-md border border-paid/20 bg-paid/5 px-3 py-2 text-sm text-paid">
+          {retryMessage}
+        </p>
+      ) : null}
+      {retryError ? (
+        <p className="rounded-md border border-overdue/20 bg-overdue/5 px-3 py-2 text-sm text-overdue">
+          {retryError}
         </p>
       ) : null}
 
@@ -280,7 +376,7 @@ export function SmsLogsView() {
 
       <SmsUsageMeter />
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-4 gap-3">
         <div className="rounded-lg border border-line bg-card p-3">
           <div className="flex items-center gap-1.5 text-xs text-muted">
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -306,6 +402,15 @@ export function SmsLogsView() {
           </div>
           <p className="mt-1 text-xl font-semibold tabular-nums text-overdue">
             {counts.failed}
+          </p>
+        </div>
+        <div className="rounded-lg border border-line bg-card p-3">
+          <div className="flex items-center gap-1.5 text-xs text-muted">
+            <RotateCw className="h-3.5 w-3.5" />
+            Not sent
+          </div>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-muted">
+            {counts.unsent}
           </p>
         </div>
       </div>
@@ -354,7 +459,11 @@ export function SmsLogsView() {
             {queue.length > 0 ? (
               <div className="space-y-3">
                 {queue.map((log) => (
-                  <SmsLogCard key={log.id} log={log} />
+                  <SmsLogCard
+                    key={log.id}
+                    log={log}
+                    onRetry={(id) => void handleRetrySms([id])}
+                  />
                 ))}
               </div>
             ) : (
@@ -374,7 +483,11 @@ export function SmsLogsView() {
             {history.length > 0 ? (
               <div className="space-y-3">
                 {history.map((log) => (
-                  <SmsLogCard key={log.id} log={log} />
+                  <SmsLogCard
+                    key={log.id}
+                    log={log}
+                    onRetry={(id) => void handleRetrySms([id])}
+                  />
                 ))}
               </div>
             ) : (

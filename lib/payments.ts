@@ -113,7 +113,13 @@ export async function recordPaymentAndNotify(
         senderId: operator.sender_id,
       });
       if (sms.code === "SMS_QUOTA_EXCEEDED") {
-        smsError = `Monthly SMS limit reached (${sms.used}/${sms.limit}). The receipt was not sent.`;
+        smsError = `Monthly SMS limit reached (${sms.used}/${sms.limit}). The receipt SMS was not sent.`;
+      } else if (sms.code === "INSUFFICIENT_SMS_CREDITS") {
+        smsError = "SMS provider account has no active credits. The receipt SMS was not sent.";
+      } else if (sms.code === "NO_SMS_PROVIDER") {
+        smsError = "No active SMS provider or API key is connected. The receipt SMS was not sent.";
+      } else if (!sms.sent) {
+        smsError = sms.errorReason ?? "Receipt SMS was not sent.";
       }
     } catch (cause) {
       smsError =
@@ -246,6 +252,12 @@ export async function recordDistributedPayments(
     });
     if (sms.code === "SMS_QUOTA_EXCEEDED") {
       smsError = `Monthly SMS limit reached (${sms.used}/${sms.limit}). The receipt was not sent.`;
+    } else if (sms.code === "INSUFFICIENT_SMS_CREDITS") {
+      smsError = "SMS provider account has no active credits. The receipt SMS was not sent.";
+    } else if (sms.code === "NO_SMS_PROVIDER") {
+      smsError = "No active SMS provider or API key is connected. The receipt SMS was not sent.";
+    } else if (!sms.sent) {
+      smsError = sms.errorReason ?? "Receipt SMS was not sent.";
     }
   } catch (cause) {
     smsError = cause instanceof Error ? cause.message : "Receipt SMS failed.";

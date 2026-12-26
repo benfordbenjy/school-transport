@@ -12,6 +12,7 @@ import {
   Trash2,
   Upload,
   Wallet,
+  RotateCw,
 } from "lucide-react";
 import type { ChildRecord, PaymentStatus } from "@/types";
 import type {
@@ -111,6 +112,8 @@ export function ChildrenView() {
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [cleaning, setCleaning] = useState(false);
   const [queued, setQueued] = useState<string[]>([]);
+  const [retryingSms, setRetryingSms] = useState(false);
+  const [retrySmsLogId, setRetrySmsLogId] = useState<string | null>(null);
 
   const liveVersion = useLiveVersion();
 
@@ -300,7 +303,18 @@ export function ChildrenView() {
       }),
     });
     const payload = (await response.json().catch(() => null)) as
-      | { error?: string; smsError?: string | null }
+      | {
+          error?: string;
+          smsError?: string | null;
+          sms?: {
+            status: string;
+            sent: boolean;
+            errorCode: string | null;
+            errorReason: string | null;
+            logId: string | null;
+            mode: string;
+          };
+        }
       | null;
     if (!response.ok) {
       throw new Error(
@@ -311,12 +325,51 @@ export function ChildrenView() {
     const refreshed = await getChildren(createClient(), operatorId);
     setRecords(refreshed);
     setPaymentChild(null);
-    setNotice(
-      payload?.smsError
-        ? `Payment recorded, but the receipt SMS failed: ${payload.smsError}`
-        : `Payment of ${formatKes(values.amountKes)} recorded. Receipt SMS queued.`,
-    );
+    setRetrySmsLogId(null);
+
+    const sms = payload?.sms ?? null;
+    if (sms?.sent) {
+      setNotice(
+        `Payment of ${formatKes(values.amountKes)} recorded. Receipt SMS sent.`,
+      );
+    } else {
+      const reason =
+        sms?.errorReason ??
+        sms?.errorCode ??
+        payload?.smsError ??
+        "Receipt SMS was not sent.";
+      setNotice(
+        `Payment of ${formatKes(values.amountKes)} recorded, but SMS was NOT sent — ${reason}.`,
+      );
+      if (sms?.logId) {
+        setRetrySmsLogId(sms.logId);
+      }
+    }
     notifyPaymentsChanged();
+  }
+
+  async function handleRetryPaymentSms() {
+    if (!operator || !retrySmsLogId) return;
+    setRetryingSms(true);
+    try {
+      const response = await fetch("/api/sms/retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ smsLogIds: [retrySmsLogId] }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload) {
+        throw new Error(`Retry failed (${response.status}).`);
+      }
+      setNotice(`SMS retry ${payload.succeeded ? "sent" : "blocked/failed"}.`);
+      setRetrySmsLogId(null);
+    } catch (cause) {
+      setNotice(
+        cause instanceof Error ? cause.message : "Could not retry SMS.",
+      );
+    } finally {
+      setRetryingSms(false);
+    }
   }
 
   async function handleBulkComplete(message: string) {
@@ -518,16 +571,38 @@ export function ChildrenView() {
       ) : null}
 
       {notice ? (
-        <div className="flex items-center justify-between gap-3 rounded-md border border-paid/20 bg-paid/5 px-3 py-2 text-sm text-paid">
+        <div
+          className={cn(
+            "flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm",
+            retrySmsLogId
+              ? "border-due/20 bg-due/5 text-due"
+              : "border-paid/20 bg-paid/5 text-paid",
+          )}
+        >
           <span>{notice}</span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            aria-label="Dismiss message"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-paid/10"
-          >
-            &times;
-          </button>
+          {retrySmsLogId && !retryingSms ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={handleRetryPaymentSms}
+              aria-label="Retry receipt SMS"
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+              Retry SMS
+            </Button>
+          ) : null}
+          {retryingSms ? (
+            <span className="text-xs">Retrying…</span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Dismiss message"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-paid/10"
+            >
+              &times;
+            </button>
+          )}
         </div>
       ) : null}
 

@@ -340,11 +340,28 @@ create table if not exists public.sms_logs (
   to_phone text not null,
   message text not null,
   status text not null default 'queued'
-    check (status in ('queued', 'sent', 'delivered', 'failed')),
+    check (status in ('queued', 'sent', 'delivered', 'failed', 'blocked_no_provider', 'blocked_quota', 'blocked_no_credits')),
   provider_message_id text,
   error text,
+  error_code text,
+  error_reason text,
+  retry_count integer not null default 0,
+  last_attempt_at timestamptz,
+  updated_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
+
+-- Add new columns to existing databases (non-destructive, idempotent).
+alter table public.sms_logs
+  add column if not exists error_code text;
+alter table public.sms_logs
+  add column if not exists error_reason text;
+alter table public.sms_logs
+  add column if not exists retry_count integer not null default 0;
+alter table public.sms_logs
+  add column if not exists last_attempt_at timestamptz;
+alter table public.sms_logs
+  add column if not exists updated_at timestamptz not null default now();
 
 create index if not exists sms_logs_operator_idx
   on public.sms_logs (operator_id, created_at desc);

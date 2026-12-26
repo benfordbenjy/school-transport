@@ -267,10 +267,22 @@ export type SmsLogRow = {
   kind: "overdue_reminder" | "payment_receipt";
   to_phone: string;
   message: string;
-  status: "queued" | "sent" | "delivered" | "failed";
+  status:
+    | "queued"
+    | "sent"
+    | "delivered"
+    | "failed"
+    | "blocked_no_provider"
+    | "blocked_quota"
+    | "blocked_no_credits";
   provider_message_id: string | null;
   error: string | null;
+  error_code: string | null;
+  error_reason: string | null;
+  retry_count: number;
+  last_attempt_at: string | null;
   created_at: string;
+  updated_at: string;
 }
 
 export interface Database {

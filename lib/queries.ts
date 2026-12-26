@@ -377,7 +377,12 @@ export async function getSmsLogs(
     status: log.status,
     providerMessageId: log.provider_message_id,
     error: log.error,
+    errorCode: log.error_code,
+    errorReason: log.error_reason,
+    retryCount: log.retry_count,
+    lastAttemptAt: log.last_attempt_at,
     createdAt: log.created_at,
+    updatedAt: log.updated_at,
     parentName: log.parent_id
       ? (parentById.get(log.parent_id) ?? "Unknown parent")
       : "Unknown parent",

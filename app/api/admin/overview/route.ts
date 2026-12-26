@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { adminErrorResponse, requirePlatformAdmin } from "@/lib/admin-auth";
-import { getHashbackBalance } from "@/lib/hashback";
+import {
+  getHashbackBalance,
+  getHashbackConfigSafe,
+} from "@/lib/hashback";
 import type { AdminHashbackCredit, AdminOverview } from "@/types";
 
 export async function GET() {
@@ -21,8 +24,13 @@ export async function GET() {
       Boolean(trialEndsAt) &&
       new Date(trialEndsAt as string).getTime() <= now;
 
+    const config = getHashbackConfigSafe();
+    const smsProviderConnected = Boolean(
+      config?.mode === "live" && config.apiKey,
+    );
+
     let hashbackCredit: AdminHashbackCredit;
-    if (process.env.HASHBACK_MODE === "live" && process.env.HASHBACK_API_KEY) {
+    if (smsProviderConnected) {
       try {
         const balance = await getHashbackBalance();
         hashbackCredit = {
@@ -36,14 +44,14 @@ export async function GET() {
           message:
             cause instanceof Error
               ? cause.message
-              : "Could not fetch the HashBack balance.",
+              : "Could not fetch the HashSMS balance.",
         };
       }
     } else {
       hashbackCredit = {
         available: false,
         message:
-          "Sandbox mode - set HASHBACK_MODE=live with a real API key to see the master balance.",
+          "SMS provider not connected. Set SMS_PROVIDER_ENABLED=true, HASHBACK_SMS_MODE=live and HASHBACK_API_KEY to send real receipts.",
       };
     }
 
@@ -62,6 +70,7 @@ export async function GET() {
       totalChildren: childrenResult.count ?? 0,
       totalSms: smsResult.count ?? 0,
       hashbackCredit,
+      smsProviderConnected,
     };
     return NextResponse.json(overview);
   } catch (cause) {

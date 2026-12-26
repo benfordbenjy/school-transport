@@ -69,7 +69,16 @@ export async function POST(request: Request) {
         mode: "split",
         splits: distributed.splits,
         remainingBalanceKes: distributed.remainingBalanceKes,
-        smsStatus: distributed.sms?.status ?? null,
+        sms: distributed.sms
+          ? {
+              status: distributed.sms.status,
+              sent: distributed.sms.sent,
+              errorCode: distributed.sms.errorCode,
+              errorReason: distributed.sms.errorReason,
+              logId: distributed.sms.logId,
+              mode: distributed.sms.mode,
+            }
+          : null,
         smsError: distributed.smsError,
       });
     }
@@ -105,7 +114,16 @@ export async function POST(request: Request) {
     return NextResponse.json({
       paymentId: result.payment.id,
       remainingBalanceKes: result.remainingBalanceKes,
-      smsStatus: result.sms?.status ?? null,
+      sms: result.sms
+        ? {
+            status: result.sms.status,
+            sent: result.sms.sent,
+            errorCode: result.sms.errorCode,
+            errorReason: result.sms.errorReason,
+            logId: result.sms.logId,
+            mode: result.sms.mode,
+          }
+        : null,
       smsError: result.smsError,
       inboxError,
     });

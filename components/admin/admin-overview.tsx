@@ -419,6 +419,48 @@ export function AdminOverviewView() {
             icon={MessageSquareText}
             tone="bg-paid/10 text-paid"
           />
+          {overview.smsProviderConnected ? (
+            <div className="rounded-lg border border-paid/20 bg-paid/5 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-muted">SMS provider health</p>
+                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-paid/10 text-paid">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2 text-sm font-semibold text-foreground">
+                Connected (Live)
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                HashSMS {formatKes(
+                  overview.hashbackCredit.balanceKes ?? 0,
+                )} master balance · {overview.hashbackCredit.units ?? 0} SMS units
+              </p>
+              {overview.hashbackCredit.message ? (
+                <p className="mt-1 text-xs text-muted">
+                  {overview.hashbackCredit.message}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-overdue/20 bg-overdue/5 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-muted">SMS provider health</p>
+                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-overdue/10 text-overdue">
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2 text-sm font-semibold text-foreground">
+                Not connected
+              </p>
+              <p className="mt-1 text-xs text-muted text-overdue">
+                No active SMS provider or API key — receipts will not be sent.
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Set SMS_PROVIDER_ENABLED=true, HASHBACK_SMS_MODE=live and
+                HASHBACK_API_KEY.
+              </p>
+            </div>
+          )}
         </div>
       ) : null}
 
