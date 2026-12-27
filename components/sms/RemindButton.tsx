@@ -24,6 +24,7 @@ interface RemindButtonProps {
     | "blocked_quota"
     | "blocked_no_credits";
   onRemind?: (childId: string) => void;
+  operatorId?: string;
 }
 
 export function RemindButton({
@@ -34,6 +35,7 @@ export function RemindButton({
   onStatusChange,
   status: providedStatus,
   onRemind,
+  operatorId,
 }: RemindButtonProps) {
   const [status, setStatus] = useState<"idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">(providedStatus ?? "idle");
   const [errorReason, setErrorReason] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export function RemindButton({
 
       const statusMap = await getLatestReminderStatusByChild(
         supabase,
-        user.id,
+        operatorId ?? user.id,
         [childId],
       );
 
@@ -75,7 +77,7 @@ export function RemindButton({
       onStatusChange?.(detail.status);
     }
     loadStatus();
-  }, [providedStatus, childId, onStatusChange]);
+  }, [providedStatus, childId, operatorId, onStatusChange]);
 
   // Handle reminder send
   async function handleRemind() {
@@ -95,7 +97,7 @@ export function RemindButton({
       if (user) {
         const statusMap = await getLatestReminderStatusByChild(
           supabase,
-          user.id,
+          operatorId ?? user.id,
           [childId],
         );
         const detail = statusMap[childId] ?? { status: "queued" };
@@ -123,7 +125,7 @@ export function RemindButton({
       .from("sms_logs")
       .delete()
       .eq("id", logId!)
-      .eq("operator_id", user.id)
+      .eq("operator_id", operatorId ?? user.id)
       .eq("kind", "overdue_reminder");
 
     if (error) throw error;
@@ -131,7 +133,7 @@ export function RemindButton({
     // Re-fetch status
     const statusMap = await getLatestReminderStatusByChild(
       supabase,
-      user.id,
+      operatorId ?? user.id,
       [childId],
     );
     const detail = statusMap[childId] ?? { status: "idle" };

@@ -23,7 +23,13 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      setOperator(user.id);
+      const { data: operatorData, error: operatorError } = await supabase
+        .from("operators")
+        .select("id")
+        .eq("auth_user_id", user.id)
+        .single();
+      if (operatorError || !operatorData) return;
+      setOperator(operatorData.id);
     }
     loadOperator();
   }, []);
@@ -71,7 +77,7 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
       if (user) {
         const statusMap = await getLatestReminderStatusByChild(
           supabase,
-          user.id,
+          operator!,
           [childId],
         );
         setReminderStatus((prev) => {
@@ -140,6 +146,7 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
                 parentPhone={item.phone ?? ""}
                 balanceKes={item.balanceKes ?? 0}
                 status={reminderStatus[item.childId]?.status}
+                operatorId={operator ?? undefined}
                 onRemind={() => void handleRemind(item.childId)}
                 onStatusChange={(status) => {
                   // Handle status change notification if needed
