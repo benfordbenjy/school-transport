@@ -67,11 +67,27 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
     return { kind: "idle" as const };
   };
 
-  // Handle reminder send + re-fetch status so UI updates immediately
+  // Handle reminder send + update UI immediately (matching Children page pattern)
   async function handleRemind(childId: string) {
     try {
       await queueReminder(childId);
-      // Re-fetch from DB so the UI updates immediately (no manual refresh needed)
+
+      // Optimistically update UI immediately so the button changes instantly
+      // (no waiting for router.refresh() or background re-fetch)
+      setReminderStatus((prev) => {
+        const next: ReminderStatuses = { ...prev };
+        next[childId] = {
+          status: "queued",
+          errorReason: null,
+          errorCode: null,
+          logId: null,
+          createdAt: null,
+        };
+        return next;
+      });
+
+      // Re-fetch from DB in background to reconcile state
+      // (never overwrites a confirmed queued row from this session)
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
@@ -83,9 +99,9 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
         setReminderStatus((prev) => {
           const next: ReminderStatuses = { ...prev };
           const detail = statusMap[childId];
-          if (detail) {
-            next[childId] = detail;
-          } else {
+          if (detail && detail.status !== "queued") {
+            // Server returned a non-queued status (sent, delivered, failed, canceled)
+            // Reconcile by keeping the confirmed queued state from this session
             next[childId] = {
               status: "queued",
               errorReason: null,
@@ -93,13 +109,20 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
               logId: null,
               createdAt: null,
             };
+          } else if (detail) {
+            next[childId] = detail;
           }
           return next;
         });
       }
       router.refresh();
     } catch (cause) {
-      // Error handled by queueReminder's own throw; we just don't update state
+      // Revert the optimistic update on error
+      setReminderStatus((prev) => {
+        const next: ReminderStatuses = { ...prev };
+        delete next[childId];
+        return next;
+      });
     }
   }
 
