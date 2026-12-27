@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FollowUp } from "@/types";
 import { formatKes } from "@/lib/format";
-import { getLatestReminderStatusByChild } from "@/lib/sms-status";
+import { getLatestReminderStatusByChild, type ReminderStatuses } from "@/lib/sms-status";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
@@ -12,7 +12,7 @@ import { RemindButton } from "@/components/sms/RemindButton";
 export function FollowUpList({ items }: { items: FollowUp[] }) {
   const [error, setError] = useState<string | null>(null);
   const [operator, setOperator] = useState<string | null>(null);
-  const [reminderStatus, setReminderStatus] = useState<Map<string, "idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">>({} as unknown as Map<string, "idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">);
+  const [reminderStatus, setReminderStatus] = useState<ReminderStatuses>({});
 
   useEffect(() => {
     async function loadOperator() {
@@ -30,7 +30,7 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
       const supabase = createClient();
       try {
         const statusMap = await getLatestReminderStatusByChild(supabase, operator, items.map((item) => item.childId));
-        setReminderStatus(statusMap as unknown as Map<string, "idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">);
+        setReminderStatus(statusMap as ReminderStatuses);
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Could not load reminder statuses.",
@@ -47,10 +47,10 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
       ) : null}
       <ul className="divide-y divide-line">
       {items.map((item) => {
-        const isQueued = reminderStatus.get(item.childId) === "queued";
+        const status = reminderStatus[item.childId]?.status;
+        const isQueued = status === "queued";
         const isSentOrDelivered =
-          reminderStatus.get(item.childId) === "sent" ||
-          reminderStatus.get(item.childId) === "delivered";
+          status === "sent" || status === "delivered";
 
         return (
           <li

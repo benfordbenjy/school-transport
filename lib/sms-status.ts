@@ -15,16 +15,18 @@ export type ReminderStatusDetail = {
   status: ReminderStatus;
   errorReason?: string | null;
   errorCode?: string | null;
-  logId?: string;
+  logId?: string | null;
   createdAt?: string | null;
 };
+
+export type ReminderStatuses = Record<string, ReminderStatusDetail>;
 
 export async function getLatestReminderStatusByChild(
   supabase: SupabaseClient<Database>,
   operatorId: string,
   childIds: string[],
-): Promise<Map<string, ReminderStatusDetail>> {
-  if (childIds.length === 0) return new Map();
+): Promise<ReminderStatuses> {
+  if (childIds.length === 0) return {} as ReminderStatuses;
 
   const { data: logs, error } = await supabase
     .from("sms_logs")
@@ -36,70 +38,82 @@ export async function getLatestReminderStatusByChild(
     .in("child_id", childIds);
 
   if (error) {
-        // Log error clearly on server; fall back to empty map so /dashboard never crashes
-        console.error(
-          "[getLatestReminderStatusByChild] Supabase error:",
-          error.code,
-          error.message,
-        );
-        return new Map();
-      }
+    // Log error clearly on server; fall back to empty object so /dashboard never crashes
+    console.error(
+      "[getLatestReminderStatusByChild] Supabase error:",
+      error.code,
+      error.message,
+    );
+    return {} as ReminderStatuses;
+  }
 
-  // Group by child_id, find most recent per child
-  const byChild = new Map<string, ReminderStatusDetail[]>();
+  // Build plain object indexed by child_id (JSON-safe, survives Server->Client serialization)
+  // Priority rules (applied in order, first match wins):
+  // 1. If ANY row has status 'queued', use that (persists until operator changes it)
+  // 2. Otherwise, use the most recent row's status (by created_at desc)
+  const result: ReminderStatuses = {};
+
+  // First pass: check for 'queued' status per child
+  const queuedChildIds = new Set<string>();
   if (logs) {
     for (const log of logs) {
-      const existing = byChild.get(log.child_id ?? "") ?? [];
-      existing.push({
-        status: log.status as ReminderStatus,
-        errorReason: log.error_reason ?? null,
-        errorCode: log.error_code ?? null,
-        logId: log.id,
-        createdAt: log.created_at ?? null,
-      });
-      byChild.set(log.child_id ?? "", existing);
+      if (log.status === "queued") {
+        queuedChildIds.add(log.child_id ?? "");
+      }
     }
   }
 
-  const result = new Map<string, ReminderStatusDetail>();
-  for (const [childId, childLogs] of byChild) {
-    // Assume logs are already ordered by created_at desc from the DB query
-    // Take the first entry as the most recent
-    const latest = childLogs[0];
-
-    // Priority rules for determining button state:
-    // 1. If ANY row has status 'queued', return 'queued' (persists until operator changes it)
-    const hasQueued = childLogs.some((l) => l.status === "queued");
-    if (hasQueued) {
-      result.set(childId, {
-        status: "queued",
-        errorReason: latest.errorReason,
-        errorCode: latest.errorCode,
-        logId: latest.logId,
-        createdAt: latest.createdAt,
-      });
-      continue;
-    }
-
-    // 2. Otherwise, use the most recent row's status
-    const statusMap: Record<string, ReminderStatus> = {
-      failed: "failed",
-      "blocked_no_provider": "blocked_no_provider",
-      "blocked_quota": "blocked_quota",
-      "blocked_no_credits": "blocked_no_credits",
-      sent: "sent",
-      delivered: "delivered",
-      idle: "idle",
+  // Assign 'queued' status to any child that has a queued log
+  for (const childId of queuedChildIds) {
+    result[childId] = {
+      status: "queued",
+      errorReason: null,
+      errorCode: null,
+      logId: null,
+      createdAt: null,
     };
-
-    result.set(childId, {
-      status: statusMap[latest.status] ?? "idle",
-      errorReason: latest.errorReason,
-      errorCode: latest.errorCode,
-      logId: latest.logId,
-      createdAt: latest.createdAt,
-    });
   }
 
-  return result;
+  // Second pass: for children NOT already marked 'queued', assign the most recent status
+  const mostRecent: Record<string, ReminderStatusDetail> = {};
+  if (logs) {
+    for (const log of logs) {
+      const childId = log.child_id ?? "";
+      // Skip if already marked queued
+      if (queuedChildIds.has(childId)) continue;
+      // Keep the most recent (by created_at)
+      const existingCreatedAt = mostRecent[childId]?.createdAt;
+      if (!existingCreatedAt || (log.created_at && log.created_at > existingCreatedAt)) {
+        mostRecent[childId] = {
+          status: log.status as ReminderStatus,
+          errorReason: log.error_reason ?? null,
+          errorCode: log.error_code ?? null,
+          logId: log.id,
+          createdAt: log.created_at ?? null,
+        };
+      }
+    }
+  }
+
+  // Merge into result (non-queued entries only where result doesn't already have one)
+  for (const [childId, detail] of Object.entries(mostRecent)) {
+    if (!result[childId]) {
+      result[childId] = detail;
+    }
+  }
+
+  // Ensure all requested childIds have an entry (default to 'idle')
+  for (const childId of childIds) {
+    if (!result[childId]) {
+      result[childId] = {
+        status: "idle",
+        errorReason: null,
+        errorCode: null,
+        logId: null,
+        createdAt: null,
+      };
+    }
+  }
+
+  return result as ReminderStatuses;
 }

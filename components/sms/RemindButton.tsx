@@ -41,7 +41,8 @@ export function RemindButton({
         [childId],
       );
 
-      const detail = statusMap.get(childId) ?? {
+      // statusMap is a plain Record<string, ReminderStatusDetail>, not a Map
+      const detail = statusMap[childId] ?? {
         status: "idle",
         errorReason: null,
         errorCode: null,
@@ -76,7 +77,7 @@ export function RemindButton({
           user.id,
           [childId],
         );
-        const detail = statusMap.get(childId) ?? { status: "queued" };
+        const detail = statusMap[childId] ?? { status: "queued" };
 
         setStatus(detail.status);
         setErrorReason(detail.errorReason ?? null);
@@ -112,7 +113,7 @@ export function RemindButton({
       user.id,
       [childId],
     );
-    const detail = statusMap.get(childId) ?? { status: "idle" };
+    const detail = statusMap[childId] ?? { status: "idle" };
 
     setStatus(detail.status);
     setErrorReason(detail.errorReason ?? null);
