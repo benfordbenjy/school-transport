@@ -14,6 +14,16 @@ interface RemindButtonProps {
   parentPhone: string;
   balanceKes: number;
   onStatusChange?: (status: string) => void;
+  status?:
+    | "idle"
+    | "queued"
+    | "sent"
+    | "delivered"
+    | "failed"
+    | "blocked_no_provider"
+    | "blocked_quota"
+    | "blocked_no_credits";
+  onRemind?: (childId: string) => void;
 }
 
 export function RemindButton({
@@ -22,14 +32,20 @@ export function RemindButton({
   parentPhone,
   balanceKes,
   onStatusChange,
+  status: providedStatus,
+  onRemind,
 }: RemindButtonProps) {
-  const [status, setStatus] = useState<"idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">("idle");
+  const [status, setStatus] = useState<"idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">(providedStatus ?? "idle");
   const [errorReason, setErrorReason] = useState<string | null>(null);
   const [logId, setLogId] = useState<string | null>(null);
   const [queuedId, setQueuedId] = useState<string | null>(null);
 
-  // Fetch latest reminder status from DB on mount and when childId changes
+  // If status prop is provided, use it and skip the DB fetch; otherwise fetch from DB on mount
   useEffect(() => {
+    if (providedStatus) {
+      onStatusChange?.(providedStatus);
+      return;
+    }
     async function loadStatus() {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
@@ -59,13 +75,18 @@ export function RemindButton({
       onStatusChange?.(detail.status);
     }
     loadStatus();
-  }, [childId, onStatusChange]);
+  }, [providedStatus, childId, onStatusChange]);
 
   // Handle reminder send
   async function handleRemind() {
     setErrorReason(null);
 
     try {
+      if (onRemind) {
+        onRemind(childId);
+        return;
+      }
+
       await queueReminder(childId);
 
       // Re-fetch status after queue

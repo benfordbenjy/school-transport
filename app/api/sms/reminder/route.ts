@@ -203,6 +203,7 @@ export async function POST(request: Request) {
     result.status === "simulated_sandbox" ? "queued" : result.status;
   revalidatePath("/children");
   revalidatePath("/sms-logs");
+  revalidatePath("/dashboard");
   return NextResponse.json<ReminderRunResponse>({
     ok: true,
     childId: child.id,

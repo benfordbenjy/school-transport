@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { FollowUp } from "@/types";
 import { formatKes } from "@/lib/format";
+import { startOfNairobiDay } from "@/lib/reminder-templates";
 import { getLatestReminderStatusByChild, type ReminderStatuses } from "@/lib/sms-status";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -11,6 +13,7 @@ import { RemindButton } from "@/components/sms/RemindButton";
 import { queueReminder } from "@/lib/reminders";
 
 export function FollowUpList({ items }: { items: FollowUp[] }) {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [operator, setOperator] = useState<string | null>(null);
   const [reminderStatus, setReminderStatus] = useState<ReminderStatuses>({});
@@ -41,10 +44,21 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
     loadReminderStatuses();
   }, [operator, items.length]);
 
-  // Fresh look-up helper: returns the current reminder status for a child
-  const getReminderStatus = (childId: string) => {
-    const status = reminderStatus[childId]?.status;
-    return { isQueued: status === "queued", isSentOrDelivered: status === "sent" || status === "delivered" };
+  // Fresh look-up helper: returns the reminder kind for a child based on DB status
+  const getChildReminderState = (childId: string) => {
+    const detail = reminderStatus[childId];
+    if (!detail) return { kind: "idle" as const };
+    if (detail.status === "queued") return { kind: "queued" as const };
+    if (detail.status === "sent" || detail.status === "delivered")
+      return { kind: "reminded" as const };
+    if (
+      detail.status === "failed" ||
+      detail.status === "blocked_no_provider" ||
+      detail.status === "blocked_quota" ||
+      detail.status === "blocked_no_credits"
+    )
+      return { kind: "retry" as const, log: detail };
+    return { kind: "idle" as const };
   };
 
   // Handle reminder send + re-fetch status so UI updates immediately
@@ -77,6 +91,7 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
           return next;
         });
       }
+      router.refresh();
     } catch (cause) {
       // Error handled by queueReminder's own throw; we just don't update state
     }
@@ -89,7 +104,7 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
       ) : null}
       <ul className="divide-y divide-line">
       {items.map((item) => {
-        const { isQueued, isSentOrDelivered } = getReminderStatus(item.childId);
+        const state = getChildReminderState(item.childId);
 
         return (
           <li
@@ -124,6 +139,8 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
                 childName={item.childName}
                 parentPhone={item.phone ?? ""}
                 balanceKes={item.balanceKes ?? 0}
+                status={reminderStatus[item.childId]?.status}
+                onRemind={() => void handleRemind(item.childId)}
                 onStatusChange={(status) => {
                   // Handle status change notification if needed
                   console.log(`Child ${item.childId} status: ${status}`);
