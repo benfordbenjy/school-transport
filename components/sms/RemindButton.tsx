@@ -83,7 +83,7 @@ export function RemindButton({
         setLogId(detail.logId ?? null);
         setQueuedId(detail.logId ?? null);
       }
-    } catch (cause: any) {
+    } catch (cause) {
       setErrorReason(
         cause instanceof Error ? cause.message : "Could not queue the reminder.",
       );

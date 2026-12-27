@@ -12,7 +12,7 @@ import { RemindButton } from "@/components/sms/RemindButton";
 export function FollowUpList({ items }: { items: FollowUp[] }) {
   const [error, setError] = useState<string | null>(null);
   const [operator, setOperator] = useState<string | null>(null);
-  const [reminderStatus, setReminderStatus] = useState<Map<string, "idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">({} as Map<string, "idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">);
+  const [reminderStatus, setReminderStatus] = useState<Map<string, "idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">>({} as unknown as Map<string, "idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">);
 
   useEffect(() => {
     async function loadOperator() {
@@ -30,7 +30,7 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
       const supabase = createClient();
       try {
         const statusMap = await getLatestReminderStatusByChild(supabase, operator, items.map((item) => item.childId));
-        setReminderStatus(statusMap as Map<string, "idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">);
+        setReminderStatus(statusMap as unknown as Map<string, "idle" | "queued" | "sent" | "delivered" | "failed" | "blocked_no_provider" | "blocked_quota" | "blocked_no_credits">);
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Could not load reminder statuses.",
