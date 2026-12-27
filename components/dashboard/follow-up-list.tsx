@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import type { FollowUp } from "@/types";
 import { formatKes } from "@/lib/format";
 import { startOfNairobiDay } from "@/lib/reminder-templates";
@@ -13,7 +12,6 @@ import { RemindButton } from "@/components/sms/RemindButton";
 import { queueReminder } from "@/lib/reminders";
 
 export function FollowUpList({ items }: { items: FollowUp[] }) {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [operator, setOperator] = useState<string | null>(null);
   const [reminderStatus, setReminderStatus] = useState<ReminderStatuses>({});
@@ -85,39 +83,8 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
         };
         return next;
       });
-
-      // Re-fetch from DB in background to reconcile state
-      // (never overwrites a confirmed queued row from this session)
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const statusMap = await getLatestReminderStatusByChild(
-          supabase,
-          operator!,
-          [childId],
-        );
-        setReminderStatus((prev) => {
-          const next: ReminderStatuses = { ...prev };
-          const detail = statusMap[childId];
-          if (detail && detail.status !== "queued") {
-            // Server returned a non-queued status (sent, delivered, failed, canceled)
-            // Reconcile by keeping the confirmed queued state from this session
-            next[childId] = {
-              status: "queued",
-              errorReason: null,
-              errorCode: null,
-              logId: null,
-              createdAt: null,
-            };
-          } else if (detail) {
-            next[childId] = detail;
-          }
-          return next;
-        });
-      }
-      router.refresh();
     } catch (cause) {
-      // Revert the optimistic update on error
+      // Revert the optimistic update on error; reflect honestly or roll back to Remind
       setReminderStatus((prev) => {
         const next: ReminderStatuses = { ...prev };
         delete next[childId];
