@@ -35,7 +35,15 @@ export async function getLatestReminderStatusByChild(
     .eq("kind", "overdue_reminder")
     .in("child_id", childIds);
 
-  if (error) throw new Error(error.message);
+  if (error) {
+        // Log error clearly on server; fall back to empty map so /dashboard never crashes
+        console.error(
+          "[getLatestReminderStatusByChild] Supabase error:",
+          error.code,
+          error.message,
+        );
+        return new Map();
+      }
 
   // Group by child_id, find most recent per child
   const byChild = new Map<string, ReminderStatusDetail[]>();
