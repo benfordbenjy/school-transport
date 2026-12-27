@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { RemindButton } from "@/components/sms/RemindButton";
+import { queueReminder } from "@/lib/reminders";
 
 export function FollowUpList({ items }: { items: FollowUp[] }) {
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +41,47 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
     loadReminderStatuses();
   }, [operator, items.length]);
 
+  // Fresh look-up helper: returns the current reminder status for a child
+  const getReminderStatus = (childId: string) => {
+    const status = reminderStatus[childId]?.status;
+    return { isQueued: status === "queued", isSentOrDelivered: status === "sent" || status === "delivered" };
+  };
+
+  // Handle reminder send + re-fetch status so UI updates immediately
+  async function handleRemind(childId: string) {
+    try {
+      await queueReminder(childId);
+      // Re-fetch from DB so the UI updates immediately (no manual refresh needed)
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const statusMap = await getLatestReminderStatusByChild(
+          supabase,
+          user.id,
+          [childId],
+        );
+        setReminderStatus((prev) => {
+          const next: ReminderStatuses = { ...prev };
+          const detail = statusMap[childId];
+          if (detail) {
+            next[childId] = detail;
+          } else {
+            next[childId] = {
+              status: "queued",
+              errorReason: null,
+              errorCode: null,
+              logId: null,
+              createdAt: null,
+            };
+          }
+          return next;
+        });
+      }
+    } catch (cause) {
+      // Error handled by queueReminder's own throw; we just don't update state
+    }
+  }
+
   return (
     <div>
       {error ? (
@@ -47,10 +89,7 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
       ) : null}
       <ul className="divide-y divide-line">
       {items.map((item) => {
-        const status = reminderStatus[item.childId]?.status;
-        const isQueued = status === "queued";
-        const isSentOrDelivered =
-          status === "sent" || status === "delivered";
+        const { isQueued, isSentOrDelivered } = getReminderStatus(item.childId);
 
         return (
           <li
