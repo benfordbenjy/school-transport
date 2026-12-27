@@ -263,7 +263,7 @@ export default function HomePage() {
             </Link>
           </div>
           {followUps.length > 0 ? (
-            <FollowUpList items={followUps} />
+            <FollowUpList items={followUps} operatorId={operator?.id} />
           ) : data ? (
             <p className="px-4 py-8 text-center text-xs text-muted md:px-5">
               No unpaid balances right now. Every child is cleared.

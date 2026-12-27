@@ -11,33 +11,23 @@ import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { RemindButton } from "@/components/sms/RemindButton";
 import { queueReminder } from "@/lib/reminders";
 
-export function FollowUpList({ items }: { items: FollowUp[] }) {
+export function FollowUpList({
+  items,
+  operatorId,
+}: {
+  items: FollowUp[];
+  operatorId: string | undefined;
+}) {
   const [error, setError] = useState<string | null>(null);
-  const [operator, setOperator] = useState<string | null>(null);
   const [reminderStatus, setReminderStatus] = useState<ReminderStatuses>({});
-
-  useEffect(() => {
-    async function loadOperator() {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data: operatorData, error: operatorError } = await supabase
-        .from("operators")
-        .select("id")
-        .eq("auth_user_id", user.id)
-        .single();
-      if (operatorError || !operatorData) return;
-      setOperator(operatorData.id);
-    }
-    loadOperator();
-  }, []);
+  const [pendingReminders, setPendingReminders] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     async function loadReminderStatuses() {
-      if (!operator) return;
+      if (!operatorId) return;
       const supabase = createClient();
       try {
-        const statusMap = await getLatestReminderStatusByChild(supabase, operator, items.map((item) => item.childId));
+        const statusMap = await getLatestReminderStatusByChild(supabase, operatorId, items.map((item) => item.childId));
         setReminderStatus(statusMap as ReminderStatuses);
       } catch (err) {
         setError(
@@ -46,48 +36,93 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
       }
     }
     loadReminderStatuses();
-  }, [operator, items.length]);
-
-  // Fresh look-up helper: returns the reminder kind for a child based on DB status
-  const getChildReminderState = (childId: string) => {
-    const detail = reminderStatus[childId];
-    if (!detail) return { kind: "idle" as const };
-    if (detail.status === "queued") return { kind: "queued" as const };
-    if (detail.status === "sent" || detail.status === "delivered")
-      return { kind: "reminded" as const };
-    if (
-      detail.status === "failed" ||
-      detail.status === "blocked_no_provider" ||
-      detail.status === "blocked_quota" ||
-      detail.status === "blocked_no_credits"
-    )
-      return { kind: "retry" as const, log: detail };
-    return { kind: "idle" as const };
-  };
+  }, [operatorId, items.map((i) => i.childId).join(",")]);
 
   // Handle reminder send + update UI immediately (matching Children page pattern)
   async function handleRemind(childId: string) {
-    try {
-      await queueReminder(childId);
+    if (pendingReminders.has(childId)) return;
+    setPendingReminders((prev) => new Set(prev).add(childId));
 
-      // Optimistically update UI immediately so the button changes instantly
-      // (no waiting for router.refresh() or background re-fetch)
+    // Save previous entry for rollback
+    const previousEntry = reminderStatus[childId];
+
+    // Optimistically update UI immediately so the button changes instantly
+    setReminderStatus((prev) => {
+      const next: ReminderStatuses = { ...prev };
+      next[childId] = {
+        status: "queued",
+        errorReason: null,
+        errorCode: null,
+        logId: null,
+        createdAt: null,
+      };
+      return next;
+    });
+
+    try {
+      const result = await queueReminder(childId);
+
+      // Reconcile strictly with the real response
+      if (result.status === "queued") {
+        setReminderStatus((prev) => {
+          const next: ReminderStatuses = { ...prev };
+          next[childId] = {
+            status: "queued",
+            errorReason: null,
+            errorCode: null,
+            logId: result.logId ?? null,
+            createdAt: result.createdAt ?? null,
+          };
+          return next;
+        });
+      } else if (
+        result.status === "failed" ||
+        result.status === "blocked_no_provider" ||
+        result.status === "blocked_quota" ||
+        result.status === "blocked_no_credits"
+      ) {
+        setReminderStatus((prev) => {
+          const next: ReminderStatuses = { ...prev };
+          next[childId] = {
+            status: result.status,
+            errorReason: result.errorReason ?? null,
+            errorCode: result.errorCode ?? null,
+            logId: result.logId ?? null,
+            createdAt: result.createdAt ?? null,
+          };
+          return next;
+        });
+      } else {
+        setReminderStatus((prev) => {
+          const next: ReminderStatuses = { ...prev };
+          next[childId] = {
+            status: result.status ?? "idle",
+            errorReason: result.errorReason ?? null,
+            errorCode: result.errorCode ?? null,
+            logId: result.logId ?? null,
+            createdAt: result.createdAt ?? null,
+          };
+          return next;
+        });
+      }
+    } catch (cause) {
+      // Roll back the optimistic update on error; reflect honestly or roll back to previous
       setReminderStatus((prev) => {
         const next: ReminderStatuses = { ...prev };
-        next[childId] = {
-          status: "queued",
-          errorReason: null,
-          errorCode: null,
-          logId: null,
-          createdAt: null,
-        };
+        if (previousEntry) {
+          next[childId] = previousEntry;
+        } else {
+          delete next[childId];
+        }
         return next;
       });
-    } catch (cause) {
-      // Revert the optimistic update on error; reflect honestly or roll back to Remind
-      setReminderStatus((prev) => {
-        const next: ReminderStatuses = { ...prev };
-        delete next[childId];
+      setError(
+        cause instanceof Error ? cause.message : "Could not queue the reminder.",
+      );
+    } finally {
+      setPendingReminders((prev) => {
+        const next = new Set(prev);
+        next.delete(childId);
         return next;
       });
     }
@@ -100,7 +135,6 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
       ) : null}
       <ul className="divide-y divide-line">
       {items.map((item) => {
-        const state = getChildReminderState(item.childId);
 
         return (
           <li
@@ -135,13 +169,9 @@ export function FollowUpList({ items }: { items: FollowUp[] }) {
                 childName={item.childName}
                 parentPhone={item.phone ?? ""}
                 balanceKes={item.balanceKes ?? 0}
-                status={reminderStatus[item.childId]?.status}
-                operatorId={operator ?? undefined}
+                providedStatus={reminderStatus[item.childId]?.status ?? undefined}
+                operatorId={operatorId ?? undefined}
                 onRemind={() => void handleRemind(item.childId)}
-                onStatusChange={(status) => {
-                  // Handle status change notification if needed
-                  console.log(`Child ${item.childId} status: ${status}`);
-                }}
               />
             </div>
           </li>
